@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { algebra as dataset } from '../test/algebra'
 import { answer, currentSkill, route, startSession } from './diagnosis'
 import { buildGraph } from './graph'
-import { layout } from './layout'
+import { layout, visibleEdges } from './layout'
 import { MAX_NODES, displayStatus, hiddenCount, visibleIds } from './view'
 
 const g = buildGraph(dataset)
@@ -58,4 +58,9 @@ test('in progress and needs review have their own display', () => {
   const s = startSession(g, 'quad', { factor: 'in_progress', discr: 'needs_review' })
   expect(displayStatus(g, s, 'factor')).toBe('in_progress')
   expect(displayStatus(g, s, 'discr')).toBe('needs_review')
+})
+test('a link already implied by a longer path is not drawn', () => {
+  const e = (from: string, to: string) => ({ from, to, why: null })
+  const drawn = visibleEdges(['a', 'b', 'c'], [e('a', 'b'), e('b', 'c'), e('a', 'c'), e('x', 'c')])
+  expect(drawn.map((x) => x.from + x.to)).toEqual(['ab', 'bc'])
 })

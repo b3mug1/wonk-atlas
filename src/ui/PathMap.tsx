@@ -4,7 +4,7 @@ import {
 } from '@xyflow/react'
 import { useEffect, useMemo } from 'react'
 import { currentSkill, route, type Session } from '../core/diagnosis'
-import { layout } from '../core/layout'
+import { layout, visibleEdges } from '../core/layout'
 import { displayStatus, hiddenCount, NODE, visibleIds } from '../core/view'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
@@ -48,8 +48,7 @@ function Flow({ session }: { session: Session }) {
         asking: id === asking,
       },
     }))
-    const edges: PathEdgeType[] = dataset.edges
-      .filter((e) => ids.includes(e.from) && ids.includes(e.to))
+    const edges: PathEdgeType[] = visibleEdges(ids, dataset.edges)
       .map((e) => {
         const onRoute = steps.includes(e.from) && steps.includes(e.to)
         return {

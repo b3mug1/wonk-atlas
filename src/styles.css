@@ -124,7 +124,7 @@ h1:focus, h2:focus, .lens-center:focus { outline: none; }
 @media (min-width: 1024px) {
   #root:has(.work) { height: 100dvh; }
   .work { min-height: 0; grid-template-rows: minmax(0, 1fr); }
-  .side { overflow-y: auto; }
+  .side { overflow-y: auto; position: relative; }
 }
 @media (max-width: 1023px) {
   .header { padding: 8px 16px; }

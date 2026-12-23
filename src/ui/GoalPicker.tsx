@@ -35,7 +35,7 @@ export function GoalPicker({ returning }: { returning: boolean }) {
       <section className="profile">
         {student.goal && <p><strong>{t(ui.goal)}:</strong> {t(student.goal)}</p>}
         <p className="muted">{t(ui.confirmedGaps)}: {student.confirmedGaps ?? 0}</p>
-        {!!student.assumedGaps && <p className="muted">{t(ui.assumedGaps)}: {student.assumedGaps}</p>}
+        {!!student.assumedGaps && <p className="muted">{t(ui.assumedGaps).replace('{n}', String(student.assumedGaps))}</p>}
       </section>
     </main>
   )

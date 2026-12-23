@@ -29,7 +29,7 @@ const finishCheck = () => { while (asking()) answerRight() }
 test('the first screen says what is confirmed and what is only assumed', () => {
   render(<App />)
   expect(screen.getByText(/подтверждено пробелов: 5/)).toBeTruthy()
-  expect(screen.getByText(/14/)).toBeTruthy()
+  expect(screen.getByText(/Ещё 14 предполагает/)).toBeTruthy()
 })
 test('Amir goes from a goal to a route that starts with special products', () => {
   render(<App />)
