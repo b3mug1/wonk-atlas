@@ -38,12 +38,19 @@ test('language does not touch the check', () => {
   app().setLang('kk')
   expect(app().session).toBe(before)
 })
-test('selecting a topic opens it, selecting it again closes it', () => {
+test('selecting a topic does not rebuild the map, selecting it again clears it', () => {
   app().pickGoal(quad)
   app().select('g8-square-roots')
-  expect(app()).toMatchObject({ selected: 'g8-square-roots', expanded: ['g8-square-roots'] })
+  expect(app()).toMatchObject({ selected: 'g8-square-roots', expanded: [] })
   app().select('g8-square-roots')
-  expect(app()).toMatchObject({ selected: null, expanded: [] })
+  expect(app().selected).toBeNull()
+})
+test('foundations of a topic unfold and fold back', () => {
+  app().pickGoal(quad)
+  app().unfold('g8-square-roots')
+  expect(app()).toMatchObject({ selected: null, expanded: ['g8-square-roots'] })
+  app().unfold('g8-square-roots')
+  expect(app().expanded).toEqual([])
 })
 test('a passed repeat question moves the route on', () => {
   finishCheck()

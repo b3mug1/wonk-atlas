@@ -158,3 +158,33 @@ test('one right answer is shown as a right answer, not as a mastered topic', () 
   answerRight()
   expect(screen.getByText('Вычисления с рациональными числами: ответ верный')).toBeTruthy()
 })
+test('a passed step shows what came closer', () => {
+  render(<App />)
+  click(/^Решение квадратных уравнений/)
+  finishCheck()
+  click('Проверить себя')
+  click('4x² + 20x + 25')
+  const text = screen.getByRole('status').textContent
+  expect(text).toContain('Ближе стало: Разложение выражений на множители, Квадратный трёхчлен')
+  expect(text).toContain('До цели шагов: 4')
+})
+test('a topic explains its way to the goal', () => {
+  render(<App />)
+  click(/^Решение квадратных уравнений/)
+  act(() => useApp.getState().select('g7-special-products'))
+  const way = within(screen.getByRole('list', { name: 'Путь к цели' })).getAllByRole('listitem').map((li) => li.textContent)
+  expect(way[0]).toContain('Формулы сокращённого умножения')
+  expect(way.at(-1)).toContain('Решение квадратных уравнений')
+})
+test('the next topic is not named twice when nothing else came closer', () => {
+  render(<App />)
+  click(/^Решение квадратных уравнений/)
+  finishCheck()
+  for (const passed of ['g7-special-products', 'g7-factorization']) {
+    click('Проверить себя')
+    act(() => useApp.getState().finishRepeat(passed, true))
+  }
+  const text = screen.getByRole('status').textContent!
+  expect(text).toContain('Завтра: Квадратный трёхчлен')
+  expect(text).not.toContain('Ближе стало')
+})

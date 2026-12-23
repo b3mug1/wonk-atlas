@@ -33,8 +33,10 @@ interface AppState {
   clearProgress(): void
   startRepeat(): void
   finishRepeat(skillId: string, passed: boolean): void
-  /** Opens a topic on the map; the same topic again closes it. */
+  /** Highlights a topic and its way to the goal; the same topic again clears it. */
   select(id: string | null): void
+  /** Shows or hides the foundations of a topic on the map. */
+  unfold(id: string): void
   reset(): void
 }
 
@@ -85,12 +87,9 @@ export const useApp = create<AppState>()(persist((set) => ({
           : s.passed,
       }
     }),
-  select: (id) =>
-    set((s) => {
-      if (id === null) return { selected: null }
-      if (id === s.selected) return { selected: null, expanded: s.expanded.filter((e) => e !== id) }
-      return { selected: id, expanded: [...new Set([...s.expanded, id])] }
-    }),
+  select: (id) => set((s) => ({ selected: id === s.selected ? null : id })),
+  unfold: (id) =>
+    set((s) => ({ expanded: s.expanded.includes(id) ? s.expanded.filter((e) => e !== id) : [...s.expanded, id] })),
   reset: () => set({ goalId: null, session: null, ...fresh }),
 }), {
   name: 'wonk-atlas',

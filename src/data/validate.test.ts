@@ -44,9 +44,9 @@ test('every student can finish every goal, and the map stays readable on a 1366x
     const p = Object.values(layout(ids, dataset.edges, [...steps, ...via]))
     const size = (axis: 'x' | 'y', card: number) =>
       Math.max(...p.map((c) => c[axis])) - Math.min(...p.map((c) => c[axis])) + card
-    // Map area: 1366 - 360 panel, 768 - 61 header, 24 px padding on each side.
-    const zoom = Math.min(1, 958 / size('x', NODE.width), 659 / size('y', NODE.height))
-    expect(zoom, `${st.id} ${goal} ${correct}`).toBeGreaterThanOrEqual(0.6)
+    // Map area: 1366 - 360 panel, 768 - 61 header, room for the controls on the right and the legend below.
+    const zoom = Math.min(1, 918 / size('x', NODE.width), 631 / size('y', NODE.height))
+    expect(zoom, `${st.id} ${goal} ${correct}`).toBeGreaterThanOrEqual(0.69)
   }
 })
 test.each<[string, (d: Dataset) => void, string]>([

@@ -5,22 +5,40 @@ import { skillOf, useApp } from '../store'
 import { useT } from './hooks'
 import { StatusIcon } from './StatusIcon'
 
-export type SkillNodeType = Node<{ status: Display; step: number | null; level: number; asking: boolean }, 'skill'>
+export type SkillNodeType = Node<{
+  status: Display
+  step: number | null
+  level: number
+  asking: boolean
+  /** Not on the way that is highlighted now. */
+  dim: boolean
+  /** Relies on the step that was just passed. */
+  closer: boolean
+  folded: number
+}, 'skill'>
 
 export function SkillNode({ id, data }: NodeProps<SkillNodeType>) {
   const t = useT()
-  const select = useApp((s) => s.select)
+  const { select, unfold } = useApp()
+  const isOpen = useApp((s) => s.expanded.includes(id))
   const isSelected = useApp((s) => s.selected === id)
-  const classes = ['node', 'nopan', `is-${data.status}`, data.asking && 'asking', data.step && 'on-route']
+  const { status, step, level, asking, dim, closer, folded } = data
+  const classes = ['node', 'nopan', `is-${status}`, asking && 'asking', step && 'on-route', dim && 'dim', closer && 'closer']
   return (
     <>
       <Handle type="source" position={Position.Top} isConnectable={false} />
       <button className={classes.filter(Boolean).join(' ')} aria-pressed={isSelected}
-        style={{ animationDelay: `${data.level * 50}ms` }} onClick={() => select(id)}>
-        <StatusIcon key={data.status} status={data.status} />
-        <span>{t(skillOf(id).title)}<small>{t(ui[data.status])}</small></span>
-        {data.step && <b className="num">{data.step}</b>}
+        style={{ animationDelay: `${level * 50}ms` }} onClick={() => select(id)}>
+        <StatusIcon key={status} status={status} />
+        <span className="name">{t(skillOf(id).title)}<small>{skillOf(id).grade} {t(ui.grade)}. {t(ui[status])}</small></span>
+        {step && <b className="num">{step}</b>}
       </button>
+      {(folded > 0 || isOpen) && (
+        <button className={dim ? 'more nopan dim' : 'more nopan'} aria-expanded={isOpen} onClick={() => unfold(id)}
+          aria-label={`${t(ui.folded)}: ${folded}. ${t(skillOf(id).title)}`}>
+          {isOpen ? '−' : `+${folded}`}
+        </button>
+      )}
       <Handle type="target" position={Position.Bottom} isConnectable={false} />
     </>
   )

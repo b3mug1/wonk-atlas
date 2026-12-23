@@ -1,3 +1,4 @@
+import { closerTopics } from '../core/map'
 import { nextStep, route, type Session } from '../core/diagnosis'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
@@ -31,6 +32,7 @@ export function RoutePanel({ session }: { session: Session }) {
   const { selected, studentId, outcome, startRepeat, checkMore } = useApp()
   const { steps, unverified, noGaps } = route(graph, session)
   const reached = steps.length === 0 && unverified.length === 0
+  const closer = outcome?.passed ? closerTopics(graph, session, outcome.skillId) : []
   const evidence = dataset.students.find((s) => s.id === studentId)?.evidence ?? {}
 
   return (
@@ -40,7 +42,11 @@ export function RoutePanel({ session }: { session: Session }) {
         <p key={outcome.skillId} className={outcome.passed ? 'outcome' : 'outcome again'} role="status">
           {outcome.passed && <Sparks />}
           {!outcome.passed ? t(ui.failed) : reached ? t(ui.goalReachedText) : steps.length === 0 ? t(ui.routeDone)
-            : `${t(ui.passed)} ${t(ui.tomorrow)}: ${t(skillOf(steps[0]).title)}`}
+            : <>
+              {t(ui.passed)}{' '}
+              {closer.some((id) => id !== steps[0]) && <>{t(ui.closer)}: <strong>{closer.map((id) => t(skillOf(id).title)).join(', ')}</strong>. </>}
+              {t(ui.stepsLeft)}: {steps.length}. {t(ui.tomorrow)}: {t(skillOf(steps[0]).title)}
+            </>}
         </p>
       )}
       {steps.length > 1 && <p className="lead">{t(ui.whatNext)}</p>}

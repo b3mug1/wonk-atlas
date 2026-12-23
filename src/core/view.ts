@@ -3,7 +3,7 @@ import type { Graph } from './graph'
 import type { Status } from './types'
 
 export const MAX_NODES = 15
-export const NODE = { width: 240, height: 84 }
+export const NODE = { width: 280, height: 68 }
 
 export type Display = 'goal' | Exclude<Status, 'unknown'> | 'check' | 'notYet'
 

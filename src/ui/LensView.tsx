@@ -20,14 +20,15 @@ export function LensView({ session }: { session: Session }) {
   }, [id])
   const status = displayStatus(graph, session, id)
 
-  const neighbours = (title: string, ids: string[]) => ids.length > 0 && (
-    <div>
+  const neighbours = (title: string, ids: string[], side: 'opens' | 'needs') => ids.length > 0 && (
+    <div className={side}>
       <h3>{title}</h3>
       <ul>
-        {ids.map((n) => {
+        {ids.map((n, i) => {
           const s = displayStatus(graph, session, n)
           return (
-            <li key={n}>
+            <li key={n} className={isProposed(n, id) || isProposed(id, n) ? 'proposed' : undefined}
+              style={{ '--i': i } as React.CSSProperties}>
               <button onClick={() => select(n === session.goalId ? null : n)}>
                 <StatusIcon status={s} />
                 <span>{t(skillOf(n).title)}<small>{t(ui[s])}{(isProposed(n, id) || isProposed(id, n)) && `. ${t(ui.proposed)}`}</small></span>
@@ -41,12 +42,12 @@ export function LensView({ session }: { session: Session }) {
   return (
     <section className="lens" aria-label={t(ui.map)}>
       {selected && <button className="ghost" onClick={() => select(null)}>← {t(ui.backToGoal)}</button>}
-      {selected && neighbours(t(ui.opensNext), graph.unlocks(id))}
-      <div ref={center} tabIndex={-1} className={`lens-center is-${status}`}>
+      {selected && neighbours(t(ui.opensNext), graph.unlocks(id), 'opens')}
+      <div key={id} ref={center} tabIndex={-1} className={`lens-center is-${status}`}>
         <StatusIcon status={status} />
         <span><strong>{t(skillOf(id).title)}</strong><small>{t(ui[status])}</small></span>
       </div>
-      {neighbours(t(ui.needFirst), graph.prereqs(id))}
+      {neighbours(t(ui.needFirst), graph.prereqs(id), 'needs')}
     </section>
   )
 }

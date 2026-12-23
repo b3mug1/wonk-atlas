@@ -94,12 +94,19 @@ h1:focus, h2:focus, .lens-center:focus { outline: none; }
 .outcome.again { background: #fffbeb; border-color: #fcd34d; }
 
 .work { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
-.map-notes { position: absolute; left: 12px; bottom: 12px; max-width: 260px; display: grid; gap: 6px; font-size: 13px; line-height: 1.3; pointer-events: none; }
-.map-notes p { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
-.map-notes svg { flex: none; stroke: var(--primary); stroke-width: 3; stroke-dasharray: 6 5; }
+.map-notes { position: absolute; left: 12px; bottom: 8px; display: flex; gap: 6px; font-size: 13px; line-height: 1.3; pointer-events: none; }
+.map-notes p { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #2b2594; color: #fff; border-radius: var(--r-md); }
+.map-notes svg { flex: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 6 5; }
 .ai { display: inline-block; width: fit-content; padding: 1px 8px; border: 1px dashed #8b8aa8; border-radius: 999px; font-size: 13px; color: var(--muted); }
 .topic .ai { margin-left: 6px; background: var(--surface); }
-.map { position: relative; height: 100%; background: #f7f7ff; }
+.map { position: relative; height: 100%; background: linear-gradient(200deg, #3d35b8, #1d1868); }
+.map .react-flow { background: none; }
+.map .react-flow__attribution { background: none; }
+.map .react-flow__attribution a { color: #c9c8ff; }
+.map .react-flow__controls { box-shadow: none; gap: 6px; }
+.map .react-flow__controls-button { width: 40px; height: 40px; min-width: 0; min-height: 0; padding: 0; justify-content: center; border: 0; border-radius: 12px; background: #fff; color: var(--primary-strong); }
+.map .react-flow__controls-button:hover { background: var(--light); color: #111; }
+.map .react-flow__controls-button:focus-visible { outline-color: #fff; }
 .side { padding: 24px; border-left: 1px solid var(--border); background: var(--surface); display: grid; gap: 24px; align-content: start; }
 .panel { display: grid; gap: 12px; }
 .counter { color: var(--primary-strong); font-weight: 600; }
@@ -133,30 +140,43 @@ h1:focus, h2:focus, .lens-center:focus { outline: none; }
 .topic .close { position: absolute; top: 4px; right: 4px; text-align: center; font-size: 20px; padding: 0; }
 .status { display: flex; align-items: center; gap: 8px; }
 
+/* The map is the same dark sky as the first screen: the route glows, the rest steps back. */
 .node {
-  position: relative; pointer-events: all; width: 100%; height: 100%; padding: 4px 12px;
-  display: flex; align-items: center; gap: 8px; border: 2px solid var(--border); border-radius: var(--r-lg);
-  font-size: 14px; line-height: 1.25; font-weight: 600; box-shadow: 0 2px 8px rgb(17 17 17 / 6%);
-  animation: appear .45s var(--spring) backwards;
+  position: relative; pointer-events: all; width: 100%; height: 100%; padding: 4px 14px;
+  display: flex; align-items: center; gap: 10px; border: 2px solid transparent; border-radius: var(--r-lg);
+  font-size: 15px; line-height: 1.15; font-weight: 600; background: #fff; box-shadow: 0 6px 18px rgb(10 6 60 / 35%);
+  animation: appear .45s var(--spring) backwards; transition: opacity .2s, transform .2s var(--spring), box-shadow .2s;
 }
-.node:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgb(79 70 229 / 18%); }
-.node .icon { animation: pop .5s var(--spring); }
 .node small { font-size: 13px; line-height: 1.3; color: var(--status); }
-.node.is-goal { background: var(--primary-strong); border-color: var(--primary-strong); color: #fff; }
-.node.is-goal small, .node.is-goal .icon { color: #fff; }
-.node.is-gap, .node.is-needs_review, .node.is-in_progress { border-color: var(--status); }
-.node.is-check { border-style: dashed; border-color: #a5a4ff; }
-.node.asking { border: 2px solid var(--primary); box-shadow: 0 0 0 5px #c9c8ff; }
-.node.asking::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; border: 3px solid var(--primary); pointer-events: none; opacity: 0; animation: ping 1.4s ease-out 3; }
-.node[aria-pressed='true'] { box-shadow: 0 0 0 4px #c9c8ff; }
-.node .num { position: absolute; top: -12px; left: -12px; border: 2px solid #fff; box-sizing: content-box; }
+.node .icon { animation: pop .5s var(--spring); }
+.node:hover { transform: translateY(-3px); border-color: var(--light); }
+.node:focus-visible { outline-color: #fff; }
+.node.is-mastered, .node.is-answered, .node.is-check, .node.is-notYet { --status: #e0e0ff; background: #37309f; color: #fff; box-shadow: none; border-color: #5a53c8; }
+.node.is-mastered .icon, .node.is-answered .icon { color: #86efac; }
+.node.is-check .icon, .node.is-notYet .icon { color: #e0e0ff; }
+.node.asking .icon { color: var(--primary-strong); }
+.node.is-goal .icon, .lens-center.is-goal .icon { color: #111; }
+.node.is-check { border-style: dashed; border-color: #c9c8ff; }
+.node.is-goal { --status: #111; background: var(--light); color: #111; }
+.node.asking { --status: var(--primary-strong); background: #fff; color: var(--text); border: 3px solid var(--light); }
+.node.asking::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; border: 3px solid var(--light); pointer-events: none; opacity: 0; animation: ping 1.4s ease-out 3; }
+.node[aria-pressed='true'] { border-color: var(--light); box-shadow: 0 0 0 4px rgb(255 216 77 / 45%); }
+.node.closer { animation: glow 1.2s ease-in-out 4; }
+.node.dim { opacity: .3; }
+.node .num { position: absolute; top: -13px; left: -11px; background: var(--light); color: #111; border: 2px solid var(--deep); box-sizing: content-box; }
+.more { position: absolute; bottom: -15px; right: 14px; min-width: 40px; min-height: 28px; padding: 0 8px; border-radius: 999px; background: #fff; color: var(--primary-strong); border: 2px solid var(--deep); font-size: 14px; font-weight: 700; line-height: 1; text-align: center; pointer-events: all; }
+.more:hover { background: var(--light); color: #111; border-color: var(--deep); }
+.more.dim { opacity: .3; }
+@keyframes glow { 50% { box-shadow: 0 0 0 8px rgb(255 216 77 / 55%); } }
 .react-flow__handle { opacity: 0; pointer-events: none; }
-.react-flow__edge-path.edge { stroke: #cbd5e1; stroke-width: 2; }
-.react-flow__edge-path.edge.on-route { stroke: var(--primary); stroke-width: 5; stroke-dasharray: 1; animation: draw .6s ease-out backwards; }
+.react-flow__edge-path.edge { stroke: rgb(255 255 255 / 45%); stroke-width: 2; transition: opacity .2s; }
+.react-flow__edge-path.edge.dim { opacity: .2; }
+.react-flow__edge-path.edge.on-chain { stroke: #fff; stroke-width: 5; }
+.react-flow__edge-path.edge.on-route { stroke: var(--light); stroke-width: 5; stroke-dasharray: 1; animation: draw .6s ease-out backwards; }
 .react-flow__edge-path.edge.proposed { stroke-dasharray: 6 5; }
 .react-flow__edge-path.edge.on-route.proposed { stroke-width: 4; stroke-dasharray: 9 7; animation-name: fade; }
 @keyframes fade { from { opacity: 0; } }
-.route-light { fill: none; stroke: var(--light); stroke-width: 5; stroke-linecap: round; stroke-dasharray: .3 1.4; stroke-dashoffset: .31; pointer-events: none; animation: run-edge 1.3s ease-in-out 3; }
+.route-light { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-dasharray: .3 1.4; stroke-dashoffset: .31; pointer-events: none; animation: run-edge 1.3s ease-in-out 3; }
 @keyframes appear { from { opacity: 0; transform: translateY(14px) scale(.92); } }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes slide { from { opacity: 0; transform: translateX(20px); } }
@@ -170,12 +190,28 @@ h1:focus, h2:focus, .lens-center:focus { outline: none; }
 .sparks i:nth-child(odd) { background: var(--primary); }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
-.lens { display: grid; gap: 12px; padding: 16px; align-content: start; }
-.lens h3 { font-size: 14px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
-.lens ul { display: grid; gap: 8px; }
-.lens li button, .lens-center { display: flex; align-items: center; gap: 12px; width: 100%; line-height: 1.3; }
-.lens small { font-size: 12px; }
-.lens-center { padding: 12px 16px; border-radius: var(--r-lg); border: 2px solid var(--primary); background: var(--tint); }
+.way { display: grid; gap: 0; }
+.way li { position: relative; padding: 0 0 12px 22px; border-left: 3px solid var(--primary); margin-left: 6px; }
+.way li:last-child { border-color: transparent; padding-bottom: 0; }
+.way li::before { content: ''; position: absolute; left: -9px; top: 0; width: 15px; height: 15px; border-radius: 999px; background: var(--primary-strong); border: 3px solid var(--tint); }
+.way li:last-child::before { background: var(--light); }
+.topic .way .ai { margin: 2px 0 0; }
+
+/* Phones: a small tree, the topic with its branches. */
+.lens { display: grid; gap: 0; margin: 16px; padding: 20px 16px; align-content: start; border-radius: 28px; background: linear-gradient(200deg, #3d35b8, #1d1868); color: #fff; }
+.lens .ghost { color: #fff; justify-self: start; }
+.lens h3 { padding: 10px 0 10px 32px; font-size: 14px; color: #e0e0ff; font-weight: 600; border-left: 3px solid rgb(255 255 255 / 45%); margin-left: 18px; }
+.lens ul { margin-left: 18px; }
+.lens li { position: relative; padding: 0 0 10px 32px; border-left: 3px solid rgb(255 255 255 / 45%); }
+.lens li::before { content: ''; position: absolute; left: -3px; top: 0; width: 32px; height: 28px; border: 3px solid #8f8ae0; border-width: 0 0 3px 3px; border-radius: 0 0 0 16px; }
+.lens li.proposed::before { border-bottom-style: dashed; }
+.lens .needs li:last-child { border-color: transparent; padding-bottom: 0; }
+.lens li button, .lens-center { display: flex; align-items: center; gap: 12px; width: 100%; line-height: 1.3; color: var(--text); }
+.lens li button { border: 0; animation: rise .35s ease-out backwards; animation-delay: calc(var(--i) * 60ms); }
+.lens small { font-size: 13px; }
+.lens-center { position: relative; padding: 14px 16px; border-radius: var(--r-lg); background: #fff; animation: pop .4s var(--spring); }
+.lens-center.is-goal { --status: #111; background: var(--light); }
+.lens-center.is-goal small { color: #111; }
 
 @media (min-width: 1024px) {
   .picker { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }

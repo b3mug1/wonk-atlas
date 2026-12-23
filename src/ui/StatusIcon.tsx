@@ -1,7 +1,7 @@
 import type { Display } from '../core/view'
 
 const shapes: Record<Display, React.ReactNode> = {
-  goal: <path d="M7 20V4m0 1h10l-2.5 4L17 13H7" />,
+  goal: <path fill="currentColor" d="m12 3 2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z" />,
   answered: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   mastered: <><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16.2 9.5" /></>,
   gap: <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.300L19.5 9m0-5v5h-5" />,

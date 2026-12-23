@@ -2,7 +2,7 @@ import { Graph, layout as dagreLayout } from '@dagrejs/dagre'
 import type { Edge } from './types'
 import { NODE } from './view'
 
-const MAX_HEIGHT = 1090
+const MAX_HEIGHT = 900
 
 /** Links between shown topics, without those a longer path already implies: fewer crossing lines.
  *  A link of the route goes only if the route itself repeats it. */
@@ -20,7 +20,7 @@ export function visibleEdges(ids: string[], edges: Edge[], onRoute: string[] = [
 /** Top-left corners; foundations at the bottom, the goal on top. */
 export function layout(ids: string[], edges: Edge[], onRoute: string[] = []): Record<string, { x: number; y: number }> {
   const g = new Graph()
-  g.setGraph({ rankdir: 'BT', nodesep: 20, ranksep: 16 })
+  g.setGraph({ rankdir: 'BT', nodesep: 24, ranksep: 16 })
   g.setDefaultEdgeLabel(() => ({}))
   ids.forEach((id) => g.setNode(id, { ...NODE }))
   visibleEdges(ids, edges, onRoute).forEach((e) => g.setEdge(e.from, e.to))
