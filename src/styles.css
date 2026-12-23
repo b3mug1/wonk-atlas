@@ -47,6 +47,8 @@ h1:focus, h2:focus, .lens-center:focus { outline: none; }
   padding: 8px 24px; background: var(--surface); border-bottom: 1px solid var(--border);
 }
 .brand { font: 800 18px/1.4 var(--display); color: var(--primary); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.logo { display: block; height: 22px; width: auto; }
 .brand span { color: var(--text); font-weight: 600; }
 .demo { font-size: 14px; color: var(--muted); padding: 2px 12px; border: 1px dashed #9ca3af; border-radius: 999px; }
 .controls { display: flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -226,7 +228,8 @@ h1:focus, h2:focus, .lens-center:focus { outline: none; }
   .controls:not(:has(.ghost)) { width: auto; margin-left: auto; }
   .header:not(:has(.ghost)) .demo { order: 1; }
   .demo { font-size: 12px; }
-  .brand { font-size: 16px; }
+  .brand { font-size: 16px; gap: 8px; }
+  .logo { height: 18px; }
   .work { overflow-x: clip; }
   .langs { margin-left: auto; }
   .controls .ghost { padding: 8px 0; font-size: 14px; white-space: nowrap; }

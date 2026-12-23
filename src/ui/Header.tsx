@@ -3,6 +3,7 @@ import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
 import { useApp } from '../store'
 import { useT } from './hooks'
+import { Logo } from './Logo'
 
 const languages: [Lang, string][] = [['ru', 'RU'], ['kk', 'ҚАЗ']]
 
@@ -11,7 +12,7 @@ export function Header() {
   const { lang, setLang, studentId, setStudent, goalId, reset } = useApp()
   return (
     <header className="header">
-      <p className="brand">WONK <span>Atlas</span></p>
+      <p className="brand"><Logo /> <span>Atlas</span></p>
       <span className="demo">{t(ui.demoData)}</span>
       <div className="controls">
         {goalId && <button className="ghost" onClick={reset}>{t(ui.reset)}</button>}
