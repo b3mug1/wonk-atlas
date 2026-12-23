@@ -275,8 +275,11 @@ h1:focus, h2:focus, .lens-center:focus { outline: none; }
 .report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .report-actions .ghost { padding-left: 0; margin-right: auto; }
 .report-actions p { flex-basis: 100%; min-height: 24px; color: var(--mastered); }
+@media screen { .print-only { display: none; } }
 @media print {
   .header, .report-actions { display: none; }
-  .report { max-width: none; padding: 0; }
+  html, body { background: #fff; }
+  .report { max-width: none; padding: 8px; }
+  .report ul, .report ol { padding-left: 32px; }
   .report section { break-inside: avoid; }
 }

@@ -242,6 +242,7 @@ test('the page for the teacher separates works from answers and can be copied', 
   toRoute()
   click('Показать учителю')
   expect(document.activeElement?.textContent).toContain('Амир')
+  expect(within(screen.getByRole('main')).getByRole('img', { name: 'WONK' })).toBeTruthy()
   const works = screen.getByRole('list', { name: 'Подтверждено работами' }).textContent
   const answers = screen.getByRole('list', { name: 'Проверено одним вопросом' }).textContent
   expect(works).toContain('Формулы сокращённого умножения')

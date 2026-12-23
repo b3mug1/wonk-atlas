@@ -6,6 +6,7 @@ import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
 import { graph, planFor, skillOf, useApp } from '../store'
 import { useDay, useFocusOn, useT } from './hooks'
+import { Logo } from './Logo'
 
 /** A page a student can print or send to a teacher. Nothing leaves the browser on its own. */
 export function ReportView({ session }: { session: Session }) {
@@ -56,6 +57,8 @@ export function ReportView({ session }: { session: Session }) {
         <button className="primary" onClick={share}>{t(ui.share)}</button>
         <p role="status">{note && t(ui[note])}</p>
       </div>
+      {/* The page header is not printed, so the sheet carries its own logo. */}
+      <p className="brand print-only"><Logo /> <span>Atlas</span></p>
       <h1 ref={heading} tabIndex={-1}>{title}</h1>
       <p className="report-goal">{goal}</p>
       <p className="muted">{day(today())}{app.exams[app.studentId] && `. ${t(ui.examShort)}: ${day(app.exams[app.studentId])}`}</p>
