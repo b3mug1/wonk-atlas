@@ -16,8 +16,8 @@ export function SkillNode({ id, data }: NodeProps<SkillNodeType>) {
     <>
       <Handle type="source" position={Position.Top} isConnectable={false} />
       <button className={classes.filter(Boolean).join(' ')} aria-pressed={isSelected}
-        style={{ animationDelay: `${data.level * 150}ms` }} onClick={() => select(id)}>
-        <StatusIcon status={data.status} />
+        style={{ animationDelay: `${data.level * 50}ms` }} onClick={() => select(id)}>
+        <StatusIcon key={data.status} status={data.status} />
         <span>{t(skillOf(id).title)}<small>{t(ui[data.status])}</small></span>
         {data.step && <b className="num">{data.step}</b>}
       </button>

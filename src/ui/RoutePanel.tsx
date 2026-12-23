@@ -1,4 +1,4 @@
-import { route, type Session } from '../core/diagnosis'
+import { nextStep, route, type Session } from '../core/diagnosis'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
 import { graph, skillOf, useApp } from '../store'
@@ -18,19 +18,28 @@ function VideoLink({ skillId }: { skillId: string }) {
   )
 }
 
+/** A short burst for a passed step. */
+const Sparks = () => (
+  <span className="sparks" aria-hidden="true">
+    {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--a': `${i * 30}deg` } as React.CSSProperties} />)}
+  </span>
+)
+
 export function RoutePanel({ session }: { session: Session }) {
   const t = useT()
   const heading = useFocusOn(session.goalId)
-  const { selected, studentId, outcome, startRepeat } = useApp()
+  const { selected, studentId, outcome, startRepeat, checkMore } = useApp()
   const { steps, unverified, noGaps } = route(graph, session)
+  const reached = steps.length === 0 && unverified.length === 0
   const evidence = dataset.students.find((s) => s.id === studentId)?.evidence ?? {}
 
   return (
     <section className="panel">
-      <h2 ref={heading} tabIndex={-1}>{t(ui.routeTitle)}</h2>
+      <h2 ref={heading} tabIndex={-1}>{t(reached ? ui.goalReached : ui.routeTitle)}</h2>
       {outcome && (
-        <p className={outcome.passed ? 'outcome' : 'outcome again'} role="status">
-          {!outcome.passed ? t(ui.failed) : steps.length === 0 ? t(ui.goalReached)
+        <p key={outcome.skillId} className={outcome.passed ? 'outcome' : 'outcome again'} role="status">
+          {outcome.passed && <Sparks />}
+          {!outcome.passed ? t(ui.failed) : reached ? t(ui.goalReachedText) : steps.length === 0 ? t(ui.routeDone)
             : `${t(ui.passed)} ${t(ui.tomorrow)}: ${t(skillOf(steps[0]).title)}`}
         </p>
       )}
@@ -39,10 +48,10 @@ export function RoutePanel({ session }: { session: Session }) {
       {session.asked.length > 0 && <p className="muted">{t(ui.byShortCheck)}</p>}
       <ol className="steps" aria-label={t(ui.routeTitle)}>
         {steps.map((id, i) => {
-          const next = steps.find((s) => graph.prereqs(s).includes(id))
+          const next = nextStep(graph, steps, id)
           const { grade, title, material, dependents } = skillOf(id)
           return (
-            <li key={id} className={id === selected ? 'selected' : undefined}>
+            <li key={id} className={id === selected ? 'selected' : undefined} style={{ '--i': i } as React.CSSProperties}>
               <span className="num" aria-hidden="true">{i + 1}</span>
               <div>
                 {i === 0 && <p className="start">{t(ui.startHere)}</p>}
@@ -68,6 +77,7 @@ export function RoutePanel({ session }: { session: Session }) {
         <ul className="unverified" aria-label={t(ui.check)}>
           {unverified.map((id) => <li key={id}>{t(skillOf(id).title)}</li>)}
         </ul>
+        <button onClick={checkMore}>{t(ui.checkMore)}</button>
       </>}
     </section>
   )

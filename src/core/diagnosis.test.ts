@@ -19,13 +19,13 @@ test('s1 goes deeper only after a mistake', () => {
   expect(currentSkill(s)).toBe('shortmult')
   s = wrong(s)
   expect(currentSkill(s)).toBeNull()
-  expect(route(g, s)).toEqual({ steps: ['shortmult', 'factor', 'quad'], unverified: [], noGaps: false })
+  expect(route(g, s)).toEqual({ steps: ['shortmult', 'factor', 'quad'], via: [], unverified: [], noGaps: false })
 })
 test('s2 gets a different route', () => {
   expect(route(g, wrong(wrong(start('s2')))).steps).toEqual(['sqrt', 'discr', 'quad'])
 })
 test('all correct means no gaps', () => {
-  expect(route(g, right(start('s1')))).toEqual({ steps: ['quad'], unverified: [], noGaps: true })
+  expect(route(g, right(start('s1')))).toEqual({ steps: ['quad'], via: [], unverified: [], noGaps: true })
 })
 test('stale double click is ignored', () => {
   const s = wrong(start('s1'))

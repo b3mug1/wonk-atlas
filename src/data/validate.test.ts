@@ -37,15 +37,15 @@ test('every student can finish every goal, and the map stays readable on a 1366x
   for (const st of dataset.students) for (const goal of st.goals!) for (const correct of [true, false]) {
     let s = startSession(g, goal, st.statuses)
     while (currentSkill(s)) s = answer(g, s, currentSkill(s)!, correct)
-    const { steps } = route(g, s)
+    const { steps, via } = route(g, s)
     const ids = visibleIds(g, s, [])
     expect(steps.at(-1)).toBe(goal)
     expect(ids).toEqual(expect.arrayContaining(steps))
-    const p = Object.values(layout(ids, dataset.edges))
+    const p = Object.values(layout(ids, dataset.edges, [...steps, ...via]))
     const size = (axis: 'x' | 'y', card: number) =>
       Math.max(...p.map((c) => c[axis])) - Math.min(...p.map((c) => c[axis])) + card
-    // Map area: 1366 - 360 panel, 768 - 61 header, 48 px padding on each side.
-    const zoom = Math.min(1, 910 / size('x', NODE.width), 611 / size('y', NODE.height))
+    // Map area: 1366 - 360 panel, 768 - 61 header, 24 px padding on each side.
+    const zoom = Math.min(1, 958 / size('x', NODE.width), 659 / size('y', NODE.height))
     expect(zoom, `${st.id} ${goal} ${correct}`).toBeGreaterThanOrEqual(0.6)
   }
 })
@@ -66,4 +66,15 @@ test.each<[string, (d: Dataset) => void, string]>([
   const d = structuredClone(algebra)
   breakIt(d)
   expect(validate(d).join('\n')).toContain(culprit)
+})
+test('a gap confirmed by works never disappears behind a topic that was not checked', () => {
+  const graph = buildGraph(dataset)
+  const daniyar = dataset.students.find((s) => s.id === 'daniyar-6a')!
+  let s = startSession(graph, 'g6-linear-equations', daniyar.statuses)
+  const right: Record<string, boolean> = { 'g6-variable-expressions': false, 'g6-rational-expressions': false }
+  while (currentSkill(s)) s = answer(graph, s, currentSkill(s)!, right[currentSkill(s)!] ?? true)
+  const r = route(graph, s)
+  expect(r.unverified.length).toBeGreaterThan(0)
+  expect(r.steps[0]).toBe('g5-fraction-multiplication-division')
+  expect(visibleIds(graph, s, [])).toEqual(expect.arrayContaining([...r.steps, ...r.via]))
 })

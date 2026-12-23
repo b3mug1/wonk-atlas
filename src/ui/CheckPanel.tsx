@@ -1,4 +1,4 @@
-import type { Session } from '../core/diagnosis'
+import { LIMIT, type Session } from '../core/diagnosis'
 import { displayStatus } from '../core/view'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
@@ -19,7 +19,15 @@ export function CheckPanel({ session, skillId }: { session: Session; skillId: st
   return (
     <QuestionPanel title={`${t(ui.question)} ${session.asked.length + 1}, ${t(ui.atMost)}`}
       skillId={skillId} question={questionOf(skillId)} hint={assumed ? t(ui.assumedHint) : undefined}
-      onAnswer={(correct) => answer(skillId, correct)}>
+      onAnswer={(correct) => answer(skillId, correct)}
+      progress={
+        <div className="progress" aria-hidden="true">
+          {Array.from({ length: LIMIT }, (_, i) => {
+            const id = session.asked[i]
+            return <i key={i} className={id ? `is-${displayStatus(graph, session, id)}` : i === session.asked.length ? 'now' : undefined} />
+          })}
+        </div>
+      }>
       <p className="last" aria-live="polite">
         {last && status && <><StatusIcon status={status} /><span>{t(skillOf(last).title)}: {t(ui[status]).toLowerCase()}</span></>}
       </p>

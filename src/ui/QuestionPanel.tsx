@@ -9,10 +9,11 @@ interface Props {
   question: Variant
   hint?: string
   onAnswer(correct: boolean): void
+  progress?: React.ReactNode
   children?: React.ReactNode
 }
 
-export function QuestionPanel({ title, skillId, question, hint, onAnswer, children }: Props) {
+export function QuestionPanel({ title, skillId, question, hint, onAnswer, progress, children }: Props) {
   const t = useT()
   const heading = useFocusOn(skillId) // also keeps a held Enter from answering the next question
   // `detail` counts clicks in a row: the tail of a double click must not answer the next question.
@@ -22,17 +23,20 @@ export function QuestionPanel({ title, skillId, question, hint, onAnswer, childr
   return (
     <section className="panel">
       <p className="counter">{title}</p>
+      {progress}
+      <div className="card" key={skillId}>
       <p className="muted">{t(ui.checking)}: {t(skillOf(skillId).title)}</p>
       <h2 ref={heading} tabIndex={-1}>{t(question.text)}</h2>
       <div className="options">
         {question.options.map((option, i) => (
-          <button key={i} onClick={reply(i === question.correct)}>{t(option)}</button>
+          <button key={i} style={{ '--i': i } as React.CSSProperties} onClick={reply(i === question.correct)}>{t(option)}</button>
         ))}
         <button className="unsure" onClick={reply(false)}>
           {t(ui.dontKnow)}<small>{t(ui.dontKnowHint)}</small>
         </button>
       </div>
       {hint && <p className="hint">{hint}</p>}
+      </div>
       {children}
     </section>
   )

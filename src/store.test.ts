@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, expect, test } from 'vitest'
 import { currentSkill, route } from './core/diagnosis'
 import { graph, useApp } from './store'
@@ -5,6 +6,7 @@ import { graph, useApp } from './store'
 const app = () => useApp.getState()
 const quad = 'g8-solving-quadratic-equations'
 beforeEach(() => {
+  app().clearProgress()
   app().setLang('ru')
   app().setStudent('amir-8b')
 })
@@ -63,4 +65,31 @@ test('a stale repeat click is ignored', () => {
   finishCheck()
   app().finishRepeat('g7-special-products', true)
   expect(steps()[0]).toBe('g7-special-products')
+})
+test('a passed step survives another goal and a reload, until progress is cleared', async () => {
+  finishCheck()
+  app().startRepeat()
+  app().finishRepeat('g7-special-products', true)
+  app().pickGoal('g8-quadratic-trinomials')
+  expect(app().session!.statuses['g7-special-products']).toBe('mastered')
+  const saved = app().session
+  useApp.setState({ session: null, goalId: null, passed: {} }, false)
+  localStorage.setItem('wonk-atlas', JSON.stringify({ version: 1, state: { lang: 'ru', studentId: 'amir-8b', goalId: saved!.goalId, session: saved, passed: { 'amir-8b': ['g7-special-products'] } } }))
+  await useApp.persist.rehydrate()
+  expect(app()).toMatchObject({ goalId: 'g8-quadratic-trinomials', session: saved })
+  app().clearProgress()
+  app().pickGoal(quad)
+  expect(app().session!.statuses['g7-special-products']).toBe('gap')
+})
+test('saved data about topics that no longer exist is dropped', async () => {
+  localStorage.setItem('wonk-atlas', JSON.stringify({ version: 1, state: { lang: 'kk', studentId: 'nobody', goalId: 'old', session: { goalId: 'old', statuses: {}, queue: [], asked: [] }, passed: {} } }))
+  await useApp.persist.rehydrate()
+  expect(app()).toMatchObject({ studentId: 'amir-8b', goalId: null, session: null })
+})
+test('topics left after the limit can be checked too', () => {
+  finishCheck()
+  const left = route(graph, app().session!).unverified
+  expect(left.length).toBeGreaterThan(0)
+  app().checkMore()
+  expect(currentSkill(app().session!)).toBe(left[0])
 })

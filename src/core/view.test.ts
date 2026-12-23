@@ -3,7 +3,7 @@ import { algebra as dataset } from '../test/algebra'
 import { answer, currentSkill, route, startSession } from './diagnosis'
 import { buildGraph } from './graph'
 import { layout, visibleEdges } from './layout'
-import { MAX_NODES, displayStatus, hiddenCount, visibleIds } from './view'
+import { MAX_NODES, NODE, displayStatus, hiddenCount, visibleIds } from './view'
 
 const g = buildGraph(dataset)
 const s1 = startSession(g, 'quad', dataset.students[0].statuses)
@@ -63,4 +63,21 @@ test('a link already implied by a longer path is not drawn', () => {
   const e = (from: string, to: string) => ({ from, to, why: null })
   const drawn = visibleEdges(['a', 'b', 'c'], [e('a', 'b'), e('b', 'c'), e('a', 'c'), e('x', 'c')])
   expect(drawn.map((x) => x.from + x.to)).toEqual(['ab', 'bc'])
+})
+test('a route link stays when only a topic outside the route repeats it', () => {
+  const e = (from: string, to: string) => ({ from, to, why: null })
+  const links = [e('a', 'x'), e('x', 'c'), e('a', 'c')]
+  expect(visibleEdges(['a', 'x', 'c'], links, ['a', 'c']).map((l) => l.from + l.to)).toContain('ac')
+  expect(visibleEdges(['a', 'x', 'c'], links, ['a', 'x', 'c']).map((l) => l.from + l.to)).not.toContain('ac')
+})
+test('a short way gets more air between levels than a long one', () => {
+  const ids = Array.from({ length: 11 }, (_, i) => `n${i}`)
+  const links = ids.slice(1).map((to, i) => ({ from: ids[i], to, why: null }))
+  const gap = (n: number) => {
+    const p = layout(ids.slice(0, n), links)
+    return p.n0.y - p.n1.y - NODE.height
+  }
+  expect(gap(4)).toBe(56)
+  expect(gap(11)).toBeGreaterThanOrEqual(16)
+  expect(gap(11)).toBeLessThan(20)
 })

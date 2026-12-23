@@ -1,41 +1,55 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
 import { graph, skillOf, useApp } from '../store'
 import { useT } from './hooks'
+import { PathPreview } from './PathPreview'
 
 export function GoalPicker({ returning }: { returning: boolean }) {
   const t = useT()
-  const { studentId, setStudent, pickGoal } = useApp()
+  const { studentId, setStudent, pickGoal, passed, clearProgress } = useApp()
   const student = dataset.students.find((s) => s.id === studentId)!
+  const goals = student.goals ?? dataset.goals
+  const [pointed, setPointed] = useState<string | null>(null)
+  const shown = pointed && goals.includes(pointed) ? pointed : goals[0]
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { if (returning) heading.current?.focus() }, [returning])
 
+  const confirmed = student.confirmedGaps ?? 0
+  const visible = Object.values(student.statuses).filter((s) => s === 'gap').length
   return (
     <main className="picker">
-      <div className="students" role="group" aria-label={t(ui.who)}>
-        {dataset.students.map((s) => (
-          <button key={s.id} aria-pressed={s.id === studentId} onClick={() => setStudent(s.id)}>
-            {t(s.name)}, {s.grade} {t(ui.grade)}
-          </button>
-        ))}
-      </div>
-      <h1 ref={heading} tabIndex={-1}>{t(ui.pickTitle)}</h1>
-      <p className="lead">{t(ui.pickHint)}</p>
-      <ul className="goals">
-        {(student.goals ?? dataset.goals).map((id) => (
-          <li key={id}>
-            <button className="goal-card" onClick={() => pickGoal(id)}>
-              <strong>{t(skillOf(id).title)}</strong>
-              <small>{t(ui.needFirst)}: {graph.prereqs(id).map((p) => t(skillOf(p).title).toLowerCase()).join(', ')}</small>
+      <div className="choose">
+        <div className="students" role="group" aria-label={t(ui.who)}>
+          {dataset.students.map((s) => (
+            <button key={s.id} aria-pressed={s.id === studentId} onClick={() => setStudent(s.id)}>
+              {t(s.name)}, {s.grade} {t(ui.grade)}
             </button>
-          </li>
-        ))}
-      </ul>
+          ))}
+        </div>
+        <h1 ref={heading} tabIndex={-1}>{t(ui.pickTitle)}</h1>
+        <p className="lead">{t(ui.pickHint)}</p>
+        <ul className="goals" key={studentId}>
+          {goals.map((id, i) => (
+            <li key={id} style={{ '--i': i } as React.CSSProperties}>
+              <button className={id === shown ? 'goal-card shown' : 'goal-card'} onClick={() => pickGoal(id)}
+                onPointerEnter={() => setPointed(id)} onFocus={() => setPointed(id)}>
+                <span>
+                  <strong>{t(skillOf(id).title)}</strong>
+                  <small>{t(ui.needFirst)}: {graph.prereqs(id).slice(0, 3).map((p) => t(skillOf(p).title).toLowerCase()).join(', ')}</small>
+                </span>
+                <span className="go" aria-hidden="true">→</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <PathPreview goalId={shown} />
       <section className="profile">
         {student.goal && <p><strong>{t(ui.goal)}:</strong> {t(student.goal)}</p>}
-        <p className="muted">{t(ui.confirmedGaps)}: {student.confirmedGaps ?? 0}</p>
+        <p className="muted">{t(ui.confirmedGaps)}: {confirmed}{visible < confirmed && ` (${t(ui.inSlice)}: ${visible})`}</p>
         {!!student.assumedGaps && <p className="muted">{t(ui.assumedGaps).replace('{n}', String(student.assumedGaps))}</p>}
+        {!!passed[studentId]?.length && <button className="ghost" onClick={clearProgress}>{t(ui.clearProgress)}</button>}
       </section>
     </main>
   )

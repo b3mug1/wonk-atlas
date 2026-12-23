@@ -9,9 +9,9 @@ export type Display = 'goal' | Exclude<Status, 'unknown'> | 'check' | 'notYet'
 
 /** Everything that is open, most important first. */
 function openIds(g: Graph, s: Session, expanded: string[]): string[] {
-  const { steps } = route(g, s)
+  const { steps, via } = route(g, s)
   const asking = currentSkill(s)
-  const ids = new Set([s.goalId, ...(asking ? [asking] : []), ...steps, ...g.prereqs(s.goalId), ...g.prereqs(steps[0] ?? s.goalId)])
+  const ids = new Set([s.goalId, ...(asking ? [asking] : []), ...steps, ...via, ...g.prereqs(s.goalId), ...g.prereqs(steps[0] ?? s.goalId)])
   // A Set visits items added while iterating, so nested expansions open only under a visible parent.
   for (const id of ids) if (expanded.includes(id)) g.prereqs(id).forEach((p) => ids.add(p))
   return [...ids]

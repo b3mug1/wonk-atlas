@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { currentSkill } from '../core/diagnosis'
 import { dataset } from '../data/dataset'
@@ -8,6 +8,7 @@ import { useApp } from '../store'
 import { App } from './App'
 
 beforeEach(() => {
+  useApp.getState().clearProgress()
   // Phone layout: the React Flow map needs a real browser and is checked there.
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
   useApp.getState().setLang('ru')
@@ -119,4 +120,26 @@ test('the finished route scrolls into view', () => {
 test('broken data shows a readable error', () => {
   render(<App errors={['Нет вопроса для навыка sqrt']} />)
   expect(screen.getByRole('alert').textContent).toContain('sqrt')
+})
+test('the goal is not called reached while topics are left unchecked', () => {
+  render(<App />)
+  click(/^Решение квадратных уравнений/)
+  finishCheck()
+  while (useApp.getState().session!.statuses['g8-solving-quadratic-equations'] !== 'mastered') {
+    const step = useApp.getState()
+    act(() => { step.startRepeat() })
+    act(() => { step.finishRepeat(useApp.getState().repeating!, true) })
+  }
+  expect(screen.getByRole('status').textContent).not.toContain('Цель достигнута')
+  click('Проверить ещё')
+  finishCheck()
+  expect(screen.getByRole('heading', { name: 'Цель достигнута' })).toBeTruthy()
+})
+test('the first screen draws the path known from works', () => {
+  render(<App />)
+  const path = within(screen.getByRole('list', { name: /^Путь к теме/ })).getAllByRole('listitem').map((li) => li.textContent)
+  expect(path[0]).toContain('Формулы сокращённого умножения')
+  expect(path.at(-1)).toContain('Решение квадратных уравнений')
+  fireEvent.focus(button(/^Квадратный трёхчлен/))
+  expect(within(screen.getByRole('list', { name: /^Путь к теме/ })).getAllByRole('listitem').at(-1)!.textContent).toContain('Квадратный трёхчлен')
 })

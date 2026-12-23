@@ -11,6 +11,8 @@ export interface Session {
 }
 export interface Route {
   steps: string[]
+  /** Unchecked topics that link a step to the goal. */
+  via: string[]
   unverified: string[]
   noGaps: boolean
 }
@@ -46,17 +48,41 @@ export function answer(g: Graph, s: Session, skillId: string, correct: boolean):
   return { ...s, statuses, asked: [...s.asked, skillId], queue: [...new Set([...deeper, ...rest])] }
 }
 
-export function route(g: Graph, s: Session): Route {
+/** `through`: also look for known gaps behind topics nobody has checked. */
+export function route(g: Graph, s: Session, through = true): Route {
   const steps: string[] = []
+  const via: string[] = []
   const seen = new Set<string>()
   // Foundations first, and one thread is finished before the next one starts.
   const visit = (id: string) => {
     seen.add(id)
-    for (const p of g.prereqs(id)) if (!seen.has(p) && needsWork(statusOf(s, p))) visit(p)
-    steps.push(id)
+    const before = steps.length
+    for (const p of g.prereqs(id)) {
+      if (!seen.has(p) && (needsWork(statusOf(s, p)) || (through && statusOf(s, p) === 'unknown'))) visit(p)
+    }
+    const status = statusOf(s, id)
+    if (needsWork(status) || (id === s.goalId && status !== 'mastered')) steps.push(id)
+    else if (id !== s.goalId && steps.length > before) via.push(id)
   }
-  if (statusOf(s, s.goalId) !== 'mastered') visit(s.goalId)
-  return { steps, unverified: s.queue, noGaps: steps.length === 1 && s.queue.length === 0 }
+  visit(s.goalId)
+  return { steps, via, unverified: s.queue, noGaps: steps.length === 1 && steps[0] === s.goalId && s.queue.length === 0 }
+}
+
+/** Another short check for the topics the limit left out. */
+export const checkMore = (s: Session): Session => ({ ...s, asked: [] })
+
+/** What the works already say about the way to a goal, before any question. */
+export function preview(g: Graph, s: Session): { id: string; known: boolean }[] {
+  const { steps } = route(g, s, false)
+  if (steps.length > 1) return steps.map((id) => ({ id, known: true }))
+  return [...s.queue.slice(0, 3).map((id) => ({ id, known: false })), { id: s.goalId, known: true }]
+}
+
+/** The step that `id` leads to, directly or through topics outside the route. */
+export function nextStep(g: Graph, steps: string[], id: string): string | undefined {
+  const later = steps.slice(steps.indexOf(id) + 1)
+  const reaches = (to: string): boolean => g.prereqs(to).some((p) => p === id || reaches(p))
+  return later.find((s) => g.prereqs(s).includes(id)) ?? later.find(reaches)
 }
 
 /** The result of a repeat question. Only the first step of the route can be passed. */
