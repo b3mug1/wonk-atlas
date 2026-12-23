@@ -1,21 +1,17 @@
-import { useEffect, useRef } from 'react'
 import type { Session } from '../core/diagnosis'
 import { displayStatus } from '../core/view'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
 import { graph, skillOf, useApp } from '../store'
-import { useT } from './hooks'
+import { useFocusOn, useT } from './hooks'
 import { StatusIcon } from './StatusIcon'
 
 export function QuestionPanel({ session, skillId }: { session: Session; skillId: string }) {
   const t = useT()
   const answer = useApp((s) => s.answer)
-  const heading = useRef<HTMLHeadingElement>(null)
+  const heading = useFocusOn(skillId) // also keeps a held Enter from answering the next question
   const question = dataset.questions.find((q) => q.skillId === skillId)!
   const last = session.asked.at(-1)
-
-  // Moves keyboard users to the new question, so a held Enter cannot answer it.
-  useEffect(() => heading.current?.focus({ preventScroll: true }), [skillId])
 
   // `detail` counts clicks in a row: the tail of a double click must not answer the next question.
   const reply = (correct: boolean) => (e: React.MouseEvent) => {

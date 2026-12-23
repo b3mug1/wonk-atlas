@@ -1,6 +1,8 @@
 import type { L10n, Lang } from './core/types'
 
-export const tr = (text: L10n, lang: Lang): string => text[lang]
+/** Keeps formulas whole: a line may break only before "=". */
+export const tr = (text: L10n, lang: Lang): string =>
+  text[lang].replace(/ ([+−·<>≠∪]) /g, '\u00a0$1\u00a0').replace(/ = /g, ' =\u00a0')
 
 // kk: все казахские строки должен вычитать носитель языка
 export const ui = {

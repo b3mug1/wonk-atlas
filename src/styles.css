@@ -119,11 +119,12 @@ h2:focus { outline: none; }
   .header { padding: 8px 16px; }
   .controls { width: 100%; margin: 0; }
   .langs { margin-left: auto; }
-  .controls .ghost { padding: 8px 0; }
+  .controls .ghost { padding: 8px 0; font-size: 14px; white-space: nowrap; }
+  .controls select { padding: 8px; }
   .picker { padding: 24px 16px; }
   .work { display: flex; flex-direction: column; }
   .side { padding: 16px; border: 1px solid var(--border); border-radius: 24px 24px 0 0; box-shadow: 0 -4px 16px rgb(17 17 17 / 6%); }
-  .side.done { order: -1; border-radius: 0; box-shadow: none; }
+  .side.done { order: -1; border-width: 0 0 1px; border-radius: 0; box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

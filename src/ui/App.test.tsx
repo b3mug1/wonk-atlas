@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { tr } from '../i18n'
 import { useApp } from '../store'
 import { App } from './App'
 
@@ -13,7 +14,8 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+const click = (name: string | RegExp) =>
+  fireEvent.click(screen.getByRole('button', { name: typeof name === 'string' ? tr({ ru: name, kk: name }, 'ru') : name }))
 const steps = () => within(screen.getByRole('list', { name: /маршрут|бағытың/ })).getAllByRole('heading').map((h) => h.textContent)
 
 test('student 1 goes from a goal to a route', () => {
@@ -24,6 +26,7 @@ test('student 1 goes from a goal to a route', () => {
   expect(screen.getByText(/Вопрос 2/)).toBeTruthy()
   click('a² − 9')
   expect(steps()).toEqual(['Формулы сокращённого умножения', 'Разложение на множители', 'Квадратные уравнения'])
+  expect(document.activeElement?.textContent).toBe('Твой маршрут')
   expect(screen.getByText(/По результатам короткой проверки/)).toBeTruthy()
 })
 test('language switches in the middle of a check', () => {

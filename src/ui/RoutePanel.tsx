@@ -1,17 +1,18 @@
 import { route, type Session } from '../core/diagnosis'
 import { ui } from '../i18n'
 import { graph, skillOf, useApp } from '../store'
-import { useT } from './hooks'
+import { useFocusOn, useT } from './hooks'
 
 export function RoutePanel({ session }: { session: Session }) {
   const t = useT()
+  const heading = useFocusOn(session.goalId)
   const selected = useApp((s) => s.selected)
   const { steps, unverified, noGaps } = route(graph, session)
   const isFoundation = graph.prereqs(session.goalId).length === 0
 
   return (
     <section className="panel">
-      <h2>{t(ui.routeTitle)}</h2>
+      <h2 ref={heading} tabIndex={-1}>{t(ui.routeTitle)}</h2>
       {steps.length > 1 && <p className="lead">{t(ui.whatNext)}</p>}
       {isFoundation ? <p className="lead">{t(ui.foundation)}</p> : noGaps && <p className="lead">{t(ui.noGaps)}</p>}
       {session.asked.length > 0 && <p className="muted">{t(ui.byShortCheck)}</p>}

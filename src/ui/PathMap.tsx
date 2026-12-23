@@ -26,7 +26,7 @@ function PathEdge(p: EdgeProps<PathEdgeType>) {
 
 const nodeTypes = { skill: SkillNode }
 const edgeTypes = { path: PathEdge }
-const FIT = { padding: 0.12, maxZoom: 1 }
+const FIT = { padding: 48, maxZoom: 1 }
 
 function Flow({ session }: { session: Session }) {
   const t = useT()

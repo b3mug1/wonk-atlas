@@ -2,7 +2,7 @@ import { route, statusOf, type Session } from './diagnosis'
 import type { Graph } from './graph'
 
 export const MAX_NODES = 15
-export const NODE = { width: 216, height: 72 }
+export const NODE = { width: 240, height: 72 }
 
 export type Display = 'goal' | 'mastered' | 'practice' | 'check' | 'notYet'
 
