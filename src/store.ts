@@ -68,12 +68,15 @@ const begin = (goalId: string, studentId: string, passed: AppState['passed']) =>
   session: startSession(graph, goalId, profileOf(studentId, passed)),
 })
 
+/** The first study day still ahead: tomorrow when a step has been passed today. */
+export const planStart = (s: Pick<AppState, 'studentId' | 'lastPassed'>) =>
+  s.lastPassed[s.studentId] === today() ? addDays(today(), 1) : today()
+
 /** The day-by-day plan, once the student has named the day of the test. */
 export function planFor(s: Pick<AppState, 'studentId' | 'exams' | 'lastPassed'>, steps: string[]) {
   const exam = s.exams[s.studentId]
   if (!exam || steps.length === 0) return null
-  const now = today()
-  return planOf(steps, s.lastPassed[s.studentId] === now ? addDays(now, 1) : now, exam)
+  return planOf(steps, planStart(s), exam)
 }
 
 /** Only works make a topic mastered. Older versions also saved right answers that way. */

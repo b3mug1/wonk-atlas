@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { dataset } from '../data/dataset'
+import { repairUi } from '../data/repairs'
 import { ui } from '../i18n'
 import { graph, skillOf, useApp } from '../store'
 import { useT } from './hooks'
 import { PathPreview } from './PathPreview'
 
-export function GoalPicker({ returning }: { returning: boolean }) {
+export function GoalPicker({ returning, onRepair }: { returning: boolean; onRepair?: () => void }) {
   const t = useT()
   const { studentId, setStudent, pickGoal, passed, clearProgress } = useApp()
   const student = dataset.students.find((s) => s.id === studentId)!
@@ -29,6 +30,11 @@ export function GoalPicker({ returning }: { returning: boolean }) {
         </div>
         <h1 ref={heading} tabIndex={-1}>{t(ui.pickTitle)}</h1>
         <p className="lead">{t(ui.pickHint)}</p>
+        {onRepair && <section className="repair-entry">
+          <h2>{t(repairUi.title)}</h2>
+          <p>{t(repairUi.intro)}</p>
+          <button className="primary" onClick={onRepair}>{t(repairUi.start)} →</button>
+        </section>}
         <ul className="goals" key={studentId}>
           {goals.map((id, i) => (
             <li key={id} style={{ '--i': i } as React.CSSProperties}>

@@ -68,11 +68,16 @@ test('one thread is finished before the next starts', () => {
 test('a passed step leaves the route, a failed one stays', () => {
   const s = wrong(wrong(start('s1')))
   expect(route(g, completeStep(g, s, 'shortmult', true)).steps).toEqual(['factor', 'quad'])
-  expect(completeStep(g, s, 'shortmult', false)).toEqual(s)
+  const failed = completeStep(g, s, 'shortmult', false)
+  expect(route(g, failed)).toEqual(route(g, s))
+  expect(failed.statuses).toEqual(s.statuses)
+  expect(failed.repeatAttempts).toEqual([{ skillId: 'shortmult', correct: false }])
+  expect(s.repeatAttempts).toBeUndefined()
 })
 test('only the first step can be passed', () => {
   const s = wrong(wrong(start('s1')))
   expect(completeStep(g, s, 'quad', true)).toEqual(s)
+  expect(completeStep(g, s, 'quad', false)).toBe(s)
 })
 test('passing the goal finishes the route', () => {
   const s = completeStep(g, right(start('s1')), 'quad', true)

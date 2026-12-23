@@ -60,13 +60,21 @@ test('a passed repeat question moves the route on', () => {
   expect(app()).toMatchObject({ repeating: null, outcome: { skillId: 'g7-special-products', passed: true } })
   expect(steps()[0]).toBe('g7-factorization')
 })
-test('a failed repeat question changes nothing but offers another question next time', () => {
+test('a failed repeat keeps the route and survives a reload for the teacher report', async () => {
   finishCheck()
   app().startRepeat()
   const before = steps()
   app().finishRepeat('g7-special-products', false)
   expect(app()).toMatchObject({ repeating: null, outcome: { passed: false }, repeats: 1 })
   expect(steps()).toEqual(before)
+  const saved = app().session!
+  expect(saved.repeatAttempts).toEqual([{ skillId: 'g7-special-products', correct: false }])
+  useApp.setState({ session: null }, false)
+  localStorage.setItem('wonk-atlas', JSON.stringify({ version: 1, state: {
+    studentId: 'amir-8b', goalId: quad, session: saved,
+  } }))
+  await useApp.persist.rehydrate()
+  expect(app().session).toEqual(saved)
 })
 test('a stale repeat click is ignored', () => {
   finishCheck()

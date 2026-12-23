@@ -1,23 +1,28 @@
 import { useState } from 'react'
-import { route, type Session } from '../core/diagnosis'
-import { today } from '../core/plan'
+import { route } from '../core/diagnosis'
+import { writeLink, type Snapshot } from '../core/link'
+import { planOf } from '../core/plan'
 import { reportOf } from '../core/report'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
-import { graph, planFor, skillOf, useApp } from '../store'
+import { graph, skillOf, useApp } from '../store'
 import { useDay, useFocusOn, useT } from './hooks'
 import { Logo } from './Logo'
 
-/** A page a student can print or send to a teacher. Nothing leaves the browser on its own. */
-export function ReportView({ session }: { session: Session }) {
+/**
+ * A page a student can print or send to a teacher. Nothing leaves the browser on its own.
+ * `shared`: opened from a link, so there is no route to go back to.
+ */
+export function ReportView({ report, shared = false }: { report: Snapshot; shared?: boolean }) {
   const t = useT()
   const day = useDay()
-  const app = useApp()
+  const { lang, showReport } = useApp()
+  const { session, exam } = report
   const heading = useFocusOn('report')
   const [note, setNote] = useState<'copied' | 'copyFailed' | null>(null)
-  const student = dataset.students.find((s) => s.id === app.studentId)!
+  const student = dataset.students.find((s) => s.id === report.studentId)!
   const { steps } = route(graph, session)
-  const plan = planFor(app, steps)
+  const plan = exam && steps.length ? planOf(steps, report.start, exam) : null
   const { works, answers, unchecked } = reportOf(graph, session, student.statuses)
   const name = (id: string) => t(skillOf(id).title)
 
@@ -34,13 +39,12 @@ export function ReportView({ session }: { session: Session }) {
   const goal = `${t(ui.reportGoal)}: ${name(session.goalId)}`
 
   const share = async () => {
-    const text = [`WONK Atlas. ${title}`, goal, ...blocks.map((b) =>
-      [`\n${t(b.title)}`, ...b.items.map((item, i) => `${b.ordered ? `${i + 1}.` : '-'} ${item}`)].join('\n'),
-    ), `\n${t(ui.reportNote)}`].join('\n')
+    const text = `${title}. ${goal}. ${t(ui.reportLink)}:`
+    const url = location.origin + location.pathname + writeLink(dataset, { ...report, lang })
     try {
-      if (navigator.share) await navigator.share({ text })
+      if (navigator.share) await navigator.share({ text, url })
       else {
-        await navigator.clipboard.writeText(text)
+        await navigator.clipboard.writeText(`${text} ${url}`)
         setNote('copied')
       }
     } catch (e) {
@@ -52,7 +56,8 @@ export function ReportView({ session }: { session: Session }) {
   return (
     <main className="report">
       <div className="report-actions">
-        <button className="ghost" onClick={() => app.showReport(false)}><span aria-hidden="true">← </span>{t(ui.backToRoute)}</button>
+        {shared ? <a href="#">{t(ui.openSite)}</a>
+          : <button className="ghost" onClick={() => showReport(false)}><span aria-hidden="true">← </span>{t(ui.backToRoute)}</button>}
         <button onClick={() => window.print()}>{t(ui.print)}</button>
         <button className="primary" onClick={share}>{t(ui.share)}</button>
         <p role="status">{note && t(ui[note])}</p>
@@ -61,13 +66,13 @@ export function ReportView({ session }: { session: Session }) {
       <p className="brand print-only"><Logo /> <span>Atlas</span></p>
       <h1 ref={heading} tabIndex={-1}>{title}</h1>
       <p className="report-goal">{goal}</p>
-      <p className="muted">{day(today())}{app.exams[app.studentId] && `. ${t(ui.examShort)}: ${day(app.exams[app.studentId])}`}</p>
+      <p className="muted">{day(report.day)}{exam && `. ${t(ui.examShort)}: ${day(exam)}`}</p>
       {blocks.map((b) => {
         const List = b.ordered ? 'ol' : 'ul'
         return (
           <section key={b.title.ru}>
             <h2>{t(b.title)}</h2>
-            <List aria-label={t(b.title)}>{b.items.map((item) => <li key={item}>{item}</li>)}</List>
+            <List aria-label={t(b.title)}>{b.items.map((item, i) => <li key={`${i}-${item}`}>{item}</li>)}</List>
           </section>
         )
       })}

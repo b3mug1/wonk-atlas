@@ -17,6 +17,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  history.replaceState(null, '', '/')
 })
 
 const button = (name: string | RegExp) =>
@@ -146,14 +147,14 @@ test('the first screen draws the path known from works', () => {
   fireEvent.focus(button(/^Квадратный трёхчлен/))
   expect(within(screen.getByRole('list', { name: /^Путь к теме/ })).getAllByRole('listitem').at(-1)!.textContent).toContain('Квадратный трёхчлен')
 })
-test('the route says which links are only suggested by AI', () => {
+test('the route marks links that have not been confirmed', () => {
   render(<App />)
   click(/^Решение квадратных уравнений/)
   finishCheck()
   const items = within(screen.getByRole('list', { name: 'Твой маршрут' })).getAllByRole('listitem')
   const step = (title: string) => items.find((li) => within(li).queryByRole('heading', { name: title }))!.textContent
-  expect(step('Формулы сокращённого умножения')).toContain('Связь предложил ИИ')
-  expect(step('Квадратный трёхчлен')).not.toContain('Связь предложил ИИ')
+  expect(step('Формулы сокращённого умножения')).toContain('Связь пока не подтверждена')
+  expect(step('Квадратный трёхчлен')).not.toContain('Связь пока не подтверждена')
 })
 test('one right answer is shown as a right answer, not as a mastered topic', () => {
   render(<App />)
@@ -249,8 +250,8 @@ test('the page for the teacher separates works from answers and can be copied', 
   expect(answers).toContain('Вычисления с рациональными числами')
   expect(works).not.toContain('Вычисления с рациональными числами')
   await act(async () => click('Поделиться'))
-  expect(writeText.mock.lastCall![0]).toContain('1. Формулы сокращённого умножения')
-  expect(screen.getByRole('status').textContent).toBe('Текст скопирован')
+  expect(writeText.mock.lastCall![0]).toMatch(/^Амир, 8 класс\. Цель: Решение квадратных уравнений\. Отчёт: http\S+#report=\S+$/)
+  expect(screen.getByRole('status').textContent).toBe('Ссылка скопирована')
   click('Назад к маршруту')
   expect(screen.getByRole('list', { name: 'Твой маршрут' })).toBeTruthy()
 })
@@ -265,4 +266,60 @@ test('Kazakh dates do not depend on what the browser knows', () => {
   expect(screen.getByText('23 желтоқсан')).toBeTruthy()
   expect(spy).not.toHaveBeenCalled()
   spy.mockRestore()
+})
+
+const openLink = (message: string) => act(() => {
+  history.replaceState(null, '', new URL(message.match(/http\S+/)![0]).hash)
+  window.dispatchEvent(new HashChangeEvent('hashchange'))
+})
+test('failed repeats appear in the teacher report and behind its link', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText }, share: undefined }))
+  toRoute()
+  for (let i = 0; i < 2; i++) {
+    click('Проверить себя')
+    click(/^Не знаю/)
+  }
+  expect(steps()[0]).toBe('Формулы сокращённого умножения')
+  click('Показать учителю')
+  const failed = 'Формулы сокращённого умножения: нет верного ответа'
+  const answers = within(screen.getByRole('list', { name: 'Проверено одним вопросом' }))
+  expect(answers.getAllByText(failed)).toHaveLength(2)
+  await act(async () => click('Поделиться'))
+  openLink(writeText.mock.lastCall![0])
+  expect(within(screen.getByRole('list', { name: 'Проверено одним вопросом' })).getAllByText(failed)).toHaveLength(2)
+})
+
+test('a shared report opens for someone else and leaves their own progress alone', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText }, share: undefined }))
+  on('2026-12-23')
+  toRoute()
+  exam('2026-12-30')
+  click('Показать учителю')
+  const lists = () => screen.getAllByRole('list').map((l) => l.textContent)
+  const sent = lists()
+  await act(async () => click('Поделиться'))
+  cleanup()
+
+  on('2026-12-26')
+  act(() => {
+    useApp.getState().clearProgress()
+    useApp.getState().setStudent('daniyar-6a')
+  })
+  render(<App />)
+  openLink(writeText.mock.lastCall![0])
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Амир, 8 класс')
+  expect(lists()).toEqual(sent)
+  expect(screen.getByText(/^23 декабря/).textContent).toContain('30 декабря')
+  expect(screen.queryByRole('button', { name: 'Назад к маршруту' })).toBeNull()
+  expect(screen.queryByRole('combobox')).toBeNull()
+  expect(useApp.getState()).toMatchObject({ studentId: 'daniyar-6a', session: null, exams: { 'amir-8b': '2026-12-30' } })
+  expect(screen.getByRole('link', { name: 'Открыть WONK Atlas' }).getAttribute('href')).toBe('#')
+})
+test('a damaged report link says so', () => {
+  history.replaceState(null, '', '#report=1.amir')
+  render(<App />)
+  expect(screen.getByRole('alert').textContent).toContain('Ссылка на отчёт повреждена')
+  expect(screen.getByRole('link', { name: 'Открыть WONK Atlas' })).toBeTruthy()
 })

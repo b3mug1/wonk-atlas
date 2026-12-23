@@ -33,3 +33,18 @@ test('only topics that lead to the goal are reported', () => {
   const s = startSession(graph, 'g7-special-products', { ...amir.statuses })
   expect(reportOf(graph, s, amir.statuses).works.map((w) => w.id)).not.toContain('g8-solving-quadratic-equations')
 })
+
+test('failed repeats remain in the report after another failure and a success', () => {
+  let s = startSession(graph, 'g8-solving-quadratic-equations', amir.statuses)
+  while (currentSkill(s)) s = answer(graph, s, currentSkill(s)!, true)
+  const id = 'g7-special-products'
+  s = completeStep(graph, s, id, false)
+  expect(reportOf(graph, s, amir.statuses).answers).toContainEqual({ id, right: false })
+  s = completeStep(graph, s, id, false)
+  s = completeStep(graph, s, id, true)
+  const r = reportOf(graph, s, amir.statuses)
+  expect(r.answers.filter((a) => a.id === id)).toEqual([
+    { id, right: false }, { id, right: false }, { id, right: true },
+  ])
+  expect(r.works).toContainEqual({ id, status: 'gap' })
+})

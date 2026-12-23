@@ -8,6 +8,8 @@ export interface Session {
   statuses: Record<string, Status>
   queue: string[]
   asked: string[]
+  /** Repeat attempts are kept separately from knowledge inferred from works. */
+  repeatAttempts?: { skillId: string; correct: boolean }[]
 }
 export interface Route {
   steps: string[]
@@ -89,6 +91,10 @@ export function nextStep(g: Graph, steps: string[], id: string): string | undefi
 
 /** The result of a repeat question. Only the first step of the route can be passed. */
 export function completeStep(g: Graph, s: Session, skillId: string, correct: boolean): Session {
-  if (!correct || route(g, s).steps[0] !== skillId) return s
-  return { ...s, statuses: { ...s.statuses, [skillId]: 'answered' } }
+  if (route(g, s).steps[0] !== skillId) return s
+  return {
+    ...s,
+    statuses: correct ? { ...s.statuses, [skillId]: 'answered' } : s.statuses,
+    repeatAttempts: [...(s.repeatAttempts ?? []), { skillId, correct }],
+  }
 }

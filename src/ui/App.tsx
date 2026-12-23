@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { currentSkill } from '../core/diagnosis'
+import { isReportLink, readLink } from '../core/link'
+import { today } from '../core/plan'
 import { dataset } from '../data/dataset'
 import { validate } from '../data/validate'
 import { ui } from '../i18n'
-import { useApp } from '../store'
+import { planStart, useApp } from '../store'
 import { CheckPanel, RepeatPanel } from './CheckPanel'
 import { GoalPicker } from './GoalPicker'
 import { Header } from './Header'
@@ -11,16 +13,27 @@ import { useIsPhone, useT } from './hooks'
 import { LensView } from './LensView'
 import { PathMap } from './PathMap'
 import { ReportView } from './ReportView'
+import { RepairView } from './RepairView'
 import { RoutePanel } from './RoutePanel'
 import { TopicCard } from './TopicCard'
 
 const datasetErrors = validate(dataset)
 
+const onHash = (changed: () => void) => {
+  window.addEventListener('hashchange', changed)
+  return () => window.removeEventListener('hashchange', changed)
+}
+
 export function App({ errors = datasetErrors }: { errors?: string[] }) {
   const t = useT()
   const isPhone = useIsPhone()
-  const { lang, session, selected, repeating, report } = useApp()
+  const app = useApp()
+  const { lang, session, selected, repeating, report, setLang } = app
+  const hash = useSyncExternalStore(onHash, () => location.hash)
+  const shared = useMemo(() => readLink(dataset, hash), [hash])
+  useEffect(() => { if (shared) setLang(shared.lang) }, [shared, setLang])
   const [started, setStarted] = useState(false)
+  const [repair, setRepair] = useState(false)
   if (session && !started) setStarted(true)
   useEffect(() => { document.documentElement.lang = lang }, [lang])
 
@@ -32,9 +45,23 @@ export function App({ errors = datasetErrors }: { errors?: string[] }) {
       </main>
     )
   }
-  if (!session) return <><Header /><GoalPicker returning={started} /></>
+  if (shared) return <><Header shared /><ReportView key={hash} report={shared} shared /></>
+  if (isReportLink(hash)) {
+    return (
+      <>
+        <Header shared />
+        <main className="picker" role="alert"><p>{t(ui.brokenLink)}</p><a href="#">{t(ui.openSite)}</a></main>
+      </>
+    )
+  }
+  if (repair) return <><Header onExitRepair={() => setRepair(false)} /><RepairView key={app.studentId} onRoute={(goalId) => { app.pickGoal(goalId); setRepair(false) }} /></>
+  if (!session) return <><Header /><GoalPicker returning={started} onRepair={() => { setStarted(true); setRepair(true) }} /></>
 
-  if (report) return <><Header /><ReportView session={session} /></>
+  if (report) {
+    const { studentId, exams } = app
+    const now = { studentId, session, lang, day: today(), start: planStart(app), exam: exams[studentId] || null }
+    return <><Header /><ReportView report={now} /></>
+  }
 
   const asking = currentSkill(session)
   const panel = asking ? <CheckPanel session={session} skillId={asking} />
