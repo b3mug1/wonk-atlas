@@ -29,6 +29,21 @@ test('student 1 goes from a goal to a route', () => {
   expect(document.activeElement?.textContent).toBe('Твой маршрут')
   expect(screen.getByText(/По результатам короткой проверки/)).toBeTruthy()
 })
+test('the finished route scrolls into view', () => {
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+  render(<App />)
+  click(/^Квадратные уравнения/)
+  click('(x + 2)(x + 3)')
+  expect(focus.mock.lastCall?.[0]?.preventScroll).toBeFalsy()
+  focus.mockRestore()
+})
+test('a topic nobody asked about is called unchecked, not unstudied', () => {
+  render(<App />)
+  click(/^Квадратные уравнения/)
+  click('(x + 2)(x + 3)')
+  click(/^Разложение на множители/)
+  expect(screen.getByRole('button', { name: /^Формулы сокращённого умножения/ }).textContent).toContain('Не проверено')
+})
 test('language switches in the middle of a check', () => {
   render(<App />)
   click(/^Квадратные уравнения/)

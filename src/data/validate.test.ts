@@ -11,6 +11,9 @@ test('demo dataset is valid', () => {
   expect(dataset.skills).toHaveLength(25)
   expect(dataset.goals).toEqual(['quad', 'rational', 'quadineq'])
 })
+test('number line relies on negative numbers, as its reason says', () => {
+  expect(dataset.edges.filter((e) => e.to === 'numline').map((e) => e.from)).toEqual(['neg'])
+})
 test('correct answers are not always in the same place', () => {
   expect(new Set(dataset.questions.map((q) => q.correct)).size).toBe(3)
 })

@@ -11,11 +11,12 @@ export function useT() {
 /** Moves focus to a heading when `key` changes, so keyboard and screen reader users follow the flow. */
 export function useFocusOn(key: string) {
   const ref = useRef<HTMLHeadingElement>(null)
-  useEffect(() => ref.current?.focus({ preventScroll: true }), [key])
+  useEffect(() => ref.current?.focus(), [key])
   return ref
 }
 
-const PHONE = '(max-width: 767px)'
+/** Phones and tablets: the map needs a wide screen to stay readable. */
+const PHONE = '(max-width: 1023px)'
 export function useIsPhone() {
   return useSyncExternalStore(
     (notify) => {

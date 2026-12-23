@@ -5,7 +5,7 @@ import { NODE } from './view'
 /** Top-left corners; foundations at the bottom, the goal on top. */
 export function layout(ids: string[], edges: Edge[]): Record<string, { x: number; y: number }> {
   const g = new Graph()
-  g.setGraph({ rankdir: 'BT', nodesep: 32, ranksep: 56 })
+  g.setGraph({ rankdir: 'BT', nodesep: 20, ranksep: 44 })
   g.setDefaultEdgeLabel(() => ({}))
   ids.forEach((id) => g.setNode(id, { ...NODE }))
   edges.filter((e) => ids.includes(e.from) && ids.includes(e.to)).forEach((e) => g.setEdge(e.from, e.to))

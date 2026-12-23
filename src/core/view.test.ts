@@ -3,7 +3,7 @@ import { dataset } from '../data/dataset'
 import { answer, currentSkill, route, startSession } from './diagnosis'
 import { buildGraph } from './graph'
 import { layout } from './layout'
-import { MAX_NODES, displayStatus, visibleIds } from './view'
+import { MAX_NODES, NODE, displayStatus, visibleIds } from './view'
 
 const g = buildGraph(dataset)
 const s1 = startSession(g, 'quad', dataset.students[0].statuses)
@@ -35,6 +35,18 @@ test('display status', () => {
   expect(displayStatus(g, answer(g, s1, 'factor', false), 'factor')).toBe('practice')
   const s = startSession(g, 'quad', { discr: 'mastered' })
   expect(displayStatus(g, s, 'sqrt')).toBe('notYet')
+})
+test('the longest demo routes stay readable on a 1366x768 laptop', () => {
+  const zooms = dataset.students.flatMap((st) => dataset.goals.map((goal) => {
+    let s = startSession(g, goal, st.statuses)
+    while (currentSkill(s)) s = answer(g, s, currentSkill(s)!, false)
+    const p = Object.values(layout(visibleIds(g, s, []), dataset.edges))
+    const size = (axis: 'x' | 'y', card: number) =>
+      Math.max(...p.map((c) => c[axis])) - Math.min(...p.map((c) => c[axis])) + card
+    // Map area: 1366 - 360 panel, 768 - 61 header, 48 px padding on each side.
+    return Math.min(1, 910 / size('x', NODE.width), 611 / size('y', NODE.height))
+  }))
+  expect(Math.min(...zooms)).toBeGreaterThanOrEqual(0.75)
 })
 test('foundations are below what they support, nodes do not overlap', () => {
   const ids = visibleIds(g, answer(g, s1, 'factor', false), [])
