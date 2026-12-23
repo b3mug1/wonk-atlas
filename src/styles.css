@@ -127,10 +127,10 @@ h1:focus, h2:focus, .lens-center:focus { outline: none; }
   background: var(--primary-strong); color: #fff; font-size: 14px; font-weight: 700;
 }
 .steps { display: grid; gap: 8px; }
-.steps li > div { display: grid; gap: 4px; justify-items: start; min-width: 0; }
-.steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-lg); animation: rise .4s ease-out backwards; animation-delay: calc(var(--i) * 70ms); }
-.steps li:first-child { background: var(--tint); border-color: var(--primary); }
-.steps li.selected { border-color: var(--primary); }
+.steps > li > div { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.steps > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-lg); animation: rise .4s ease-out backwards; animation-delay: calc(var(--i) * 70ms); }
+.steps > li:first-child { background: var(--tint); border-color: var(--primary); }
+.steps > li.selected { border-color: var(--primary); }
 .start { color: var(--primary-strong); font-size: 14px; font-weight: 600; }
 .unverified li { padding: 8px 12px; border: 1px dashed var(--check); border-radius: var(--r-md); margin-bottom: 8px; }
 
