@@ -2,20 +2,16 @@ import { route, statusOf, type Session } from './diagnosis'
 import type { Graph } from './graph'
 
 export const MAX_NODES = 15
-export const NODE = { width: 216, height: 64 }
+export const NODE = { width: 216, height: 72 }
 
 export type Display = 'goal' | 'mastered' | 'practice' | 'check' | 'notYet'
 
 export function visibleIds(g: Graph, s: Session, expanded: string[]): string[] {
   const { steps } = route(g, s)
-  const ids = [
-    s.goalId,
-    ...steps,
-    ...g.prereqs(s.goalId),
-    ...steps.flatMap(g.prereqs),
-    ...expanded.flatMap(g.prereqs),
-  ]
-  return [...new Set(ids)].slice(0, MAX_NODES)
+  const ids = new Set([s.goalId, ...steps, ...g.prereqs(s.goalId), ...steps.flatMap(g.prereqs)])
+  // A Set visits items added while iterating, so nested expansions open only under a visible parent.
+  for (const id of ids) if (expanded.includes(id)) g.prereqs(id).forEach((p) => ids.add(p))
+  return [...ids].slice(0, MAX_NODES)
 }
 
 /** Everything the goal relies on that is not hidden behind an already mastered skill. */

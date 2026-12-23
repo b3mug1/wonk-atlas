@@ -17,6 +17,10 @@ test('a mistake reveals the next level', () => {
 test('expanding shows prerequisites', () => {
   expect(visibleIds(g, s1, ['discr'])).toEqual(expect.arrayContaining(['sqrt', 'subst']))
 })
+test('collapsing a topic hides everything opened under it', () => {
+  expect(visibleIds(g, s1, ['powers', 'sqrt', 'discr'])).toContain('order')
+  expect(visibleIds(g, s1, ['powers', 'sqrt']).sort()).toEqual(['discr', 'factor', 'lineq', 'quad'])
+})
 test('never more than 15 nodes and route steps always stay', () => {
   let s = startSession(g, 'quadineq', {})
   while (currentSkill(s)) s = answer(g, s, currentSkill(s)!, false)
