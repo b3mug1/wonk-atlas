@@ -1,34 +1,62 @@
 import { route, type Session } from '../core/diagnosis'
+import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
 import { graph, skillOf, useApp } from '../store'
 import { useFocusOn, useT } from './hooks'
 
+function VideoLink({ skillId }: { skillId: string }) {
+  const t = useT()
+  const lang = useApp((s) => s.lang)
+  const { video } = skillOf(skillId)
+  const v = video?.[lang] ?? video?.ru ?? video?.kk
+  if (!v) return null
+  const other = v.lang === lang ? '' : ` (${t(v.lang === 'ru' ? ui.onlyRu : ui.onlyKk)})`
+  return (
+    <a className="video" href={v.url} target="_blank" rel="noreferrer" title={v.title}>
+      ▶ {t(ui.watch)}{other}<span className="sr-only">: {t(skillOf(skillId).title)}</span>
+    </a>
+  )
+}
+
 export function RoutePanel({ session }: { session: Session }) {
   const t = useT()
   const heading = useFocusOn(session.goalId)
-  const selected = useApp((s) => s.selected)
+  const { selected, studentId, outcome, startRepeat } = useApp()
   const { steps, unverified, noGaps } = route(graph, session)
-  const isFoundation = graph.prereqs(session.goalId).length === 0
+  const evidence = dataset.students.find((s) => s.id === studentId)?.evidence ?? {}
 
   return (
     <section className="panel">
       <h2 ref={heading} tabIndex={-1}>{t(ui.routeTitle)}</h2>
+      {outcome && (
+        <p className={outcome.passed ? 'outcome' : 'outcome again'} role="status">
+          {!outcome.passed ? t(ui.failed) : steps.length === 0 ? t(ui.goalReached)
+            : `${t(ui.passed)} ${t(ui.tomorrow)}: ${t(skillOf(steps[0]).title)}`}
+        </p>
+      )}
       {steps.length > 1 && <p className="lead">{t(ui.whatNext)}</p>}
-      {isFoundation ? <p className="lead">{t(ui.foundation)}</p> : noGaps && <p className="lead">{t(ui.noGaps)}</p>}
+      {noGaps && !outcome && <p className="lead">{t(ui.noGaps)}</p>}
       {session.asked.length > 0 && <p className="muted">{t(ui.byShortCheck)}</p>}
       <ol className="steps" aria-label={t(ui.routeTitle)}>
         {steps.map((id, i) => {
           const next = steps.find((s) => graph.prereqs(s).includes(id))
+          const { grade, title, material, dependents } = skillOf(id)
           return (
             <li key={id} className={id === selected ? 'selected' : undefined}>
               <span className="num" aria-hidden="true">{i + 1}</span>
               <div>
                 {i === 0 && <p className="start">{t(ui.startHere)}</p>}
-                <h3>{t(skillOf(id).title)}</h3>
+                <h3>{t(title)}</h3>
                 <p className="muted">
-                  {next ? `${t(ui.neededFor)} «${t(skillOf(next).title)}»` : t(ui.goal)}
+                  {grade} {t(ui.grade)}. {next ? `${t(ui.neededFor)} «${t(skillOf(next).title)}»` : t(ui.goal)}
                 </p>
-                <p>{t(skillOf(id).material)}</p>
+                {evidence[id] && <p className="note"><strong>{t(ui.fromWork)}:</strong> {t(evidence[id])}</p>}
+                {i === 0 && <>
+                  <p>{t(material)}</p>
+                  {!!dependents && <p className="muted">{t(ui.dependents)}: {dependents}</p>}
+                </>}
+                <VideoLink skillId={id} />
+                {i === 0 && <button className="primary" onClick={startRepeat}>{t(ui.checkMyself)}</button>}
               </div>
             </li>
           )

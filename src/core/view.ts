@@ -1,16 +1,17 @@
 import { currentSkill, route, statusOf, type Session } from './diagnosis'
 import type { Graph } from './graph'
+import type { Status } from './types'
 
 export const MAX_NODES = 15
-export const NODE = { width: 240, height: 72 }
+export const NODE = { width: 240, height: 84 }
 
-export type Display = 'goal' | 'mastered' | 'practice' | 'check' | 'notYet'
+export type Display = 'goal' | Exclude<Status, 'unknown'> | 'check' | 'notYet'
 
 /** Everything that is open, most important first. */
 function openIds(g: Graph, s: Session, expanded: string[]): string[] {
   const { steps } = route(g, s)
   const asking = currentSkill(s)
-  const ids = new Set([s.goalId, ...(asking ? [asking] : []), ...steps, ...g.prereqs(s.goalId), ...steps.flatMap(g.prereqs)])
+  const ids = new Set([s.goalId, ...(asking ? [asking] : []), ...steps, ...g.prereqs(s.goalId), ...g.prereqs(steps[0] ?? s.goalId)])
   // A Set visits items added while iterating, so nested expansions open only under a visible parent.
   for (const id of ids) if (expanded.includes(id)) g.prereqs(id).forEach((p) => ids.add(p))
   return [...ids]

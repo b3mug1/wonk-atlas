@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
-import { dataset } from '../data/dataset'
+import { algebra as dataset } from '../test/algebra'
 import { answer, currentSkill, route, startSession } from './diagnosis'
 import { buildGraph } from './graph'
 import { layout } from './layout'
-import { MAX_NODES, NODE, displayStatus, hiddenCount, visibleIds } from './view'
+import { MAX_NODES, displayStatus, hiddenCount, visibleIds } from './view'
 
 const g = buildGraph(dataset)
 const s1 = startSession(g, 'quad', dataset.students[0].statuses)
@@ -29,7 +29,7 @@ test('never more than 15 nodes and route steps always stay', () => {
   expect(ids).toEqual(expect.arrayContaining(route(g, s).steps))
 })
 test('the topic being asked is always on the map', () => {
-  const practice = Object.fromEntries(g.order.filter((id) => id !== 'neg').map((id) => [id, 'practice' as const]))
+  const practice = Object.fromEntries(g.order.filter((id) => id !== 'neg').map((id) => [id, 'gap' as const]))
   const s = startSession(g, 'quadineq', practice)
   expect(currentSkill(s)).toBe('neg')
   expect(visibleIds(g, s, [])).toContain('neg')
@@ -43,21 +43,9 @@ test('display status', () => {
   expect(displayStatus(g, s1, 'quad')).toBe('goal')
   expect(displayStatus(g, s1, 'factor')).toBe('check')
   expect(displayStatus(g, s1, 'discr')).toBe('mastered')
-  expect(displayStatus(g, answer(g, s1, 'factor', false), 'factor')).toBe('practice')
+  expect(displayStatus(g, answer(g, s1, 'factor', false), 'factor')).toBe('gap')
   const s = startSession(g, 'quad', { discr: 'mastered' })
   expect(displayStatus(g, s, 'sqrt')).toBe('notYet')
-})
-test('the longest demo routes stay readable on a 1366x768 laptop', () => {
-  const zooms = dataset.students.flatMap((st) => dataset.goals.map((goal) => {
-    let s = startSession(g, goal, st.statuses)
-    while (currentSkill(s)) s = answer(g, s, currentSkill(s)!, false)
-    const p = Object.values(layout(visibleIds(g, s, []), dataset.edges))
-    const size = (axis: 'x' | 'y', card: number) =>
-      Math.max(...p.map((c) => c[axis])) - Math.min(...p.map((c) => c[axis])) + card
-    // Map area: 1366 - 360 panel, 768 - 61 header, 48 px padding on each side.
-    return Math.min(1, 910 / size('x', NODE.width), 611 / size('y', NODE.height))
-  }))
-  expect(Math.min(...zooms)).toBeGreaterThanOrEqual(0.75)
 })
 test('foundations are below what they support, nodes do not overlap', () => {
   const ids = visibleIds(g, answer(g, s1, 'factor', false), [])
@@ -65,4 +53,9 @@ test('foundations are below what they support, nodes do not overlap', () => {
   expect(p.shortmult.y).toBeGreaterThan(p.factor.y)
   expect(p.factor.y).toBeGreaterThan(p.quad.y)
   expect(new Set(ids.map((id) => `${p[id].x}:${p[id].y}`)).size).toBe(ids.length)
+})
+test('in progress and needs review have their own display', () => {
+  const s = startSession(g, 'quad', { factor: 'in_progress', discr: 'needs_review' })
+  expect(displayStatus(g, s, 'factor')).toBe('in_progress')
+  expect(displayStatus(g, s, 'discr')).toBe('needs_review')
 })

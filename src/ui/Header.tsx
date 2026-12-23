@@ -15,9 +15,9 @@ export function Header() {
       <span className="demo">{t(ui.demoData)}</span>
       <div className="controls">
         {goalId && <button className="ghost" onClick={reset}>{t(ui.reset)}</button>}
-        <select aria-label={t(ui.student)} value={studentId} onChange={(e) => setStudent(e.target.value)}>
+        {goalId && <select aria-label={t(ui.student)} value={studentId} onChange={(e) => setStudent(e.target.value)}>
           {dataset.students.map((s) => <option key={s.id} value={s.id}>{t(s.name)}</option>)}
-        </select>
+        </select>}
         <div className="langs" role="group" aria-label={t(ui.language)}>
           {languages.map(([id, label]) => (
             <button key={id} aria-pressed={lang === id} onClick={() => setLang(id)}>{label}</button>

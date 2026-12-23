@@ -21,22 +21,27 @@ export function validate(d: Dataset): string[] {
   d.edges.forEach((e) => {
     exists(e.from, `связь с ${e.to}`)
     exists(e.to, `связь с ${e.from}`)
-    translated(e.why, `${e.from} → ${e.to}`)
+    if (e.why) translated(e.why, `${e.from} → ${e.to}`)
   })
   d.goals.forEach((id) => exists(id, 'цель'))
   d.students.forEach((s) => {
     translated(s.name, s.id)
-    Object.keys(s.statuses).forEach((id) => exists(id, s.id))
+    if (s.goal) translated(s.goal, s.id)
+    const mentioned = [...Object.keys(s.statuses), ...Object.keys(s.evidence ?? {}), ...(s.assumed ?? []), ...(s.goals ?? [])]
+    mentioned.forEach((id) => exists(id, s.id))
+    Object.values(s.evidence ?? {}).forEach((note) => translated(note, s.id))
   })
   d.questions.forEach((q) => {
     exists(q.skillId, 'вопрос')
-    ;[q.text, ...q.options].forEach((t) => translated(t, `вопрос ${q.skillId}`))
-    for (const lang of ['ru', 'kk'] as const) {
-      if (new Set(q.options.map((o) => o[lang])).size < q.options.length) {
-        errors.push(`Одинаковые варианты ответа (${lang}): вопрос ${q.skillId}`)
+    for (const v of q.again ? [q, q.again] : [q]) {
+      ;[v.text, ...v.options].forEach((t) => translated(t, `вопрос ${q.skillId}`))
+      for (const lang of ['ru', 'kk'] as const) {
+        if (new Set(v.options.map((o) => o[lang])).size < v.options.length) {
+          errors.push(`Одинаковые варианты ответа (${lang}): вопрос ${q.skillId}`)
+        }
       }
+      if (!v.options[v.correct]) errors.push(`Нет верного варианта: вопрос ${q.skillId}`)
     }
-    if (!q.options[q.correct]) errors.push(`Нет верного варианта: вопрос ${q.skillId}`)
   })
 
   // Any skill that something depends on may be asked about.

@@ -20,9 +20,10 @@ export function TopicCard({ session, id }: { session: Session; id: string }) {
       <button className="ghost close" aria-label={t(ui.close)} onClick={close}>×</button>
       <h3>{t(skillOf(id).title)}</h3>
       <p className="status"><StatusIcon status={status} />{t(ui[status])}</p>
+      {!!skillOf(id).dependents && <p>{t(ui.dependents)}: {skillOf(id).dependents}</p>}
       <ul>
         {dataset.edges.filter((e) => e.from === id).map((e) => (
-          <li key={e.to}><span className="muted">{t(ui.neededFor)} «{t(skillOf(e.to).title)}».</span> {t(e.why)}.</li>
+          <li key={e.to}><span className="muted">{t(ui.neededFor)} «{t(skillOf(e.to).title)}».</span>{e.why && ` ${t(e.why)}.`}</li>
         ))}
       </ul>
     </section>

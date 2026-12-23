@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { currentSkill } from '../core/diagnosis'
+import { dataset } from '../data/dataset'
 import { tr } from '../i18n'
 import { useApp } from '../store'
 import { App } from './App'
@@ -8,56 +10,67 @@ import { App } from './App'
 beforeEach(() => {
   // Phone layout: the React Flow map needs a real browser and is checked there.
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
-  useApp.getState().reset()
-  useApp.getState().setStudent('s1')
   useApp.getState().setLang('ru')
+  useApp.getState().setStudent('amir-8b')
 })
 afterEach(cleanup)
 
-const click = (name: string | RegExp) =>
-  fireEvent.click(screen.getByRole('button', { name: typeof name === 'string' ? tr({ ru: name, kk: name }, 'ru') : name }))
+const button = (name: string | RegExp) =>
+  screen.getByRole('button', { name: typeof name === 'string' ? tr({ ru: name, kk: name }, 'ru') : name })
+const click = (name: string | RegExp) => fireEvent.click(button(name))
 const steps = () => within(screen.getByRole('list', { name: /маршрут|бағытың/ })).getAllByRole('heading').map((h) => h.textContent)
+const asking = () => currentSkill(useApp.getState().session!)
+const answerRight = () => {
+  const q = dataset.questions.find((x) => x.skillId === asking())!
+  click(q.options[q.correct].ru)
+}
+const finishCheck = () => { while (asking()) answerRight() }
 
-test('student 1 goes from a goal to a route', () => {
+test('the first screen says what is confirmed and what is only assumed', () => {
   render(<App />)
-  click(/^Квадратные уравнения/)
+  expect(screen.getByText(/подтверждено пробелов: 5/)).toBeTruthy()
+  expect(screen.getByText(/14/)).toBeTruthy()
+})
+test('Amir goes from a goal to a route that starts with special products', () => {
+  render(<App />)
+  click(/^Решение квадратных уравнений/)
   expect(screen.getByText(/Вопрос 1/)).toBeTruthy()
-  click(/^Не знаю/)
-  expect(screen.getByText(/Вопрос 2/)).toBeTruthy()
-  click('a² − 9')
-  expect(steps()).toEqual(['Формулы сокращённого умножения', 'Разложение на множители', 'Квадратные уравнения'])
+  finishCheck()
+  expect(steps()[0]).toBe('Формулы сокращённого умножения')
+  expect(steps().at(-1)).toBe('Решение квадратных уравнений')
   expect(document.activeElement?.textContent).toBe('Твой маршрут')
-  expect(screen.getByText(/По результатам короткой проверки/)).toBeTruthy()
+  expect(screen.getByText(/потерялось удвоенное произведение/)).toBeTruthy()
+  expect(screen.getAllByRole('link')[0].getAttribute('href')).toMatch(/^https:\/\/www\.youtube\.com\//)
 })
-test('the finished route scrolls into view', () => {
-  const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+test('an assumed topic is asked about, and the student is told why', () => {
   render(<App />)
-  click(/^Квадратные уравнения/)
-  click('(x + 2)(x + 3)')
-  expect(focus.mock.lastCall?.[0]?.preventScroll).toBeFalsy()
-  focus.mockRestore()
+  click(/^Решение квадратных уравнений/)
+  expect(asking()).toBe('g6-rational-expressions')
+  expect(screen.getByText(/Это пока предположение/)).toBeTruthy()
 })
-test('a topic nobody asked about is called unchecked, not unstudied', () => {
+test('one step a day: a repeat question opens the next step', () => {
   render(<App />)
-  click(/^Квадратные уравнения/)
-  click('(x + 2)(x + 3)')
-  click(/^Разложение на множители/)
-  expect(screen.getByRole('button', { name: /^Формулы сокращённого умножения/ }).textContent).toContain('Не проверено')
+  click(/^Решение квадратных уравнений/)
+  finishCheck()
+  click('Проверить себя')
+  click('4x² + 20x + 25')
+  expect(screen.getByRole('status').textContent).toContain('Завтра: Разложение')
+  expect(steps()[0]).toBe('Разложение выражений на множители')
 })
-test('keyboard focus is never lost', () => {
+test('a failed repeat question does not scold and keeps the step', () => {
   render(<App />)
-  expect(document.activeElement).toBe(document.body) // first load does not steal focus
-  click(/^Квадратные уравнения/)
-  click(/^Дискриминант/)
-  expect(document.activeElement?.textContent).toContain('Дискриминант')
-  click('Закрыть')
-  expect(document.activeElement).not.toBe(document.body)
-  click('Начать заново')
-  expect(document.activeElement?.textContent).toBe('Что не получается?')
+  click(/^Решение квадратных уравнений/)
+  finishCheck()
+  click('Проверить себя')
+  click(/^Не знаю/)
+  expect(screen.getByRole('status').textContent).toContain('Пока не получилось')
+  expect(steps()[0]).toBe('Формулы сокращённого умножения')
+  click('Проверить себя') // the other question this time
+  expect(screen.getByRole('heading', { name: /\(a/ })).toBeTruthy()
 })
 test('language switches in the middle of a check', () => {
   render(<App />)
-  click(/^Квадратные уравнения/)
+  click(/^Решение квадратных уравнений/)
   click(/^Не знаю/)
   click('ҚАЗ')
   expect(screen.getByText(/Сұрақ 2/)).toBeTruthy()
@@ -65,32 +78,43 @@ test('language switches in the middle of a check', () => {
 })
 test('the second click of a double click does not answer the next question', () => {
   render(<App />)
-  click(/^Квадратные уравнения/)
-  fireEvent.click(screen.getByRole('button', { name: /^Не знаю/ }), { detail: 1 })
-  fireEvent.click(screen.getByRole('button', { name: /^Не знаю/ }), { detail: 2 })
-  expect(useApp.getState().session!.asked).toEqual(['factor'])
-})
-test('all correct says there are no gaps', () => {
-  render(<App />)
-  click(/^Квадратные уравнения/)
-  click('(x + 2)(x + 3)')
-  expect(screen.getByText(/Пробелов не нашли/)).toBeTruthy()
+  click(/^Решение квадратных уравнений/)
+  fireEvent.click(button(/^Не знаю/), { detail: 1 })
+  fireEvent.click(button(/^Не знаю/), { detail: 2 })
+  expect(useApp.getState().session!.asked).toHaveLength(1)
 })
 test('unverified topics are listed apart from the steps', () => {
   render(<App />)
-  click(/^Квадратные неравенства/)
+  click(/^Решение квадратных уравнений/)
   for (let i = 0; i < 5; i++) click(/^Не знаю/)
   const rest = within(screen.getByRole('list', { name: 'Стоит проверить' })).getAllByRole('listitem')
   expect(rest.length).toBeGreaterThan(0)
   rest.forEach((li) => expect(steps()).not.toContain(li.textContent))
 })
-test('a topic with nothing before it does not claim a check happened', () => {
+test('students have their own goals', () => {
   render(<App />)
-  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'отрицат' } })
-  click(/^Отрицательные числа/)
-  expect(screen.getByText(/Это основа/)).toBeTruthy()
-  expect(screen.queryByText(/По результатам/)).toBeNull()
-  expect(screen.queryByText(/Пробелов не нашли/)).toBeNull()
+  click(/^Данияр/)
+  expect(button(/^Задачи на пропорции/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /^Решение квадратных/ })).toBeNull()
+})
+test('keyboard focus is never lost', () => {
+  render(<App />)
+  expect(document.activeElement).toBe(document.body) // first load does not steal focus
+  click(/^Решение квадратных уравнений/)
+  click(/^Квадратный корень/)
+  expect(document.activeElement?.textContent).toContain('Квадратный корень')
+  click('Закрыть')
+  expect(document.activeElement).not.toBe(document.body)
+  click('Начать заново')
+  expect(document.activeElement?.textContent).toBe('Что не получается?')
+})
+test('the finished route scrolls into view', () => {
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+  render(<App />)
+  click(/^Решение квадратных уравнений/)
+  finishCheck()
+  expect(focus.mock.lastCall?.[0]?.preventScroll).toBeFalsy()
+  focus.mockRestore()
 })
 test('broken data shows a readable error', () => {
   render(<App errors={['Нет вопроса для навыка sqrt']} />)

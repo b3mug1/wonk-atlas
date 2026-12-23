@@ -1,25 +1,27 @@
-import type { Session } from '../core/diagnosis'
-import { displayStatus } from '../core/view'
-import { dataset } from '../data/dataset'
+import type { Variant } from '../core/types'
 import { ui } from '../i18n'
-import { graph, skillOf, useApp } from '../store'
+import { skillOf } from '../store'
 import { useFocusOn, useT } from './hooks'
-import { StatusIcon } from './StatusIcon'
 
-export function QuestionPanel({ session, skillId }: { session: Session; skillId: string }) {
+interface Props {
+  title: string
+  skillId: string
+  question: Variant
+  hint?: string
+  onAnswer(correct: boolean): void
+  children?: React.ReactNode
+}
+
+export function QuestionPanel({ title, skillId, question, hint, onAnswer, children }: Props) {
   const t = useT()
-  const answer = useApp((s) => s.answer)
   const heading = useFocusOn(skillId) // also keeps a held Enter from answering the next question
-  const question = dataset.questions.find((q) => q.skillId === skillId)!
-  const last = session.asked.at(-1)
-
   // `detail` counts clicks in a row: the tail of a double click must not answer the next question.
   const reply = (correct: boolean) => (e: React.MouseEvent) => {
-    if (e.detail < 2) answer(skillId, correct)
+    if (e.detail < 2) onAnswer(correct)
   }
   return (
     <section className="panel">
-      <p className="counter">{t(ui.question)} {session.asked.length + 1}, {t(ui.atMost)}</p>
+      <p className="counter">{title}</p>
       <p className="muted">{t(ui.checking)}: {t(skillOf(skillId).title)}</p>
       <h2 ref={heading} tabIndex={-1}>{t(question.text)}</h2>
       <div className="options">
@@ -30,12 +32,8 @@ export function QuestionPanel({ session, skillId }: { session: Session; skillId:
           {t(ui.dontKnow)}<small>{t(ui.dontKnowHint)}</small>
         </button>
       </div>
-      <p className="last" aria-live="polite">
-        {last && <>
-          <StatusIcon status={displayStatus(graph, session, last)} />
-          <span>{t(skillOf(last).title)}: {t(ui[displayStatus(graph, session, last)]).toLowerCase()}</span>
-        </>}
-      </p>
+      {hint && <p className="hint">{hint}</p>}
+      {children}
     </section>
   )
 }

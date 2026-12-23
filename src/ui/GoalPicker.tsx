@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
 import { graph, skillOf, useApp } from '../store'
@@ -6,19 +6,24 @@ import { useT } from './hooks'
 
 export function GoalPicker({ returning }: { returning: boolean }) {
   const t = useT()
-  const pickGoal = useApp((s) => s.pickGoal)
-  const [query, setQuery] = useState('')
+  const { studentId, setStudent, pickGoal } = useApp()
+  const student = dataset.students.find((s) => s.id === studentId)!
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { if (returning) heading.current?.focus() }, [returning])
-  const needle = query.trim().toLowerCase()
-  const found = needle ? dataset.skills.filter((s) => t(s.title).toLowerCase().includes(needle)) : []
 
   return (
     <main className="picker">
+      <div className="students" role="group" aria-label={t(ui.who)}>
+        {dataset.students.map((s) => (
+          <button key={s.id} aria-pressed={s.id === studentId} onClick={() => setStudent(s.id)}>
+            {t(s.name)}, {s.grade} {t(ui.grade)}
+          </button>
+        ))}
+      </div>
       <h1 ref={heading} tabIndex={-1}>{t(ui.pickTitle)}</h1>
       <p className="lead">{t(ui.pickHint)}</p>
       <ul className="goals">
-        {dataset.goals.map((id) => (
+        {(student.goals ?? dataset.goals).map((id) => (
           <li key={id}>
             <button className="goal-card" onClick={() => pickGoal(id)}>
               <strong>{t(skillOf(id).title)}</strong>
@@ -27,15 +32,11 @@ export function GoalPicker({ returning }: { returning: boolean }) {
           </li>
         ))}
       </ul>
-      <label className="search">
-        {t(ui.search)}
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-      </label>
-      {needle && (found.length ? (
-        <ul className="found">
-          {found.map((s) => <li key={s.id}><button onClick={() => pickGoal(s.id)}>{t(s.title)}</button></li>)}
-        </ul>
-      ) : <p className="muted">{t(ui.nothingFound)}</p>)}
+      <section className="profile">
+        {student.goal && <p><strong>{t(ui.goal)}:</strong> {t(student.goal)}</p>}
+        <p className="muted">{t(ui.confirmedGaps)}: {student.confirmedGaps ?? 0}</p>
+        {!!student.assumedGaps && <p className="muted">{t(ui.assumedGaps)}: {student.assumedGaps}</p>}
+      </section>
     </main>
   )
 }

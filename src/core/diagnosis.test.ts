@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { dataset } from '../data/dataset'
-import { answer, currentSkill, route, startSession, type Session } from './diagnosis'
+import { algebra as dataset } from '../test/algebra'
+import { answer, completeStep, currentSkill, route, startSession, type Session } from './diagnosis'
 import { buildGraph } from './graph'
 
 const g = buildGraph(dataset)
@@ -46,7 +46,7 @@ test('shared prerequisite is asked once', () => {
   expect(s.asked).toEqual(['factor', 'common', 'brackets', 'shortmult', 'polymult'])
 })
 test('practice from profile is a step without a question, its prerequisites are checked', () => {
-  const s = startSession(g, 'quad', { factor: 'practice', discr: 'mastered', lineq: 'mastered', common: 'mastered' })
+  const s = startSession(g, 'quad', { factor: 'gap', discr: 'mastered', lineq: 'mastered', common: 'mastered' })
   expect(currentSkill(s)).toBe('shortmult')
   expect(route(g, s).steps).toContain('factor')
 })
@@ -54,4 +54,27 @@ test('profile object is not mutated', () => {
   const before = structuredClone(dataset.students)
   wrong(start('s1'))
   expect(dataset.students).toEqual(before)
+})
+
+test('topics in progress or due for review are steps too', () => {
+  const s = startSession(g, 'quad', { factor: 'in_progress', discr: 'needs_review', lineq: 'mastered', common: 'mastered', shortmult: 'mastered', sqrt: 'mastered', subst: 'mastered' })
+  expect(currentSkill(s)).toBeNull()
+  expect(route(g, s).steps).toEqual(['factor', 'discr', 'quad'])
+})
+test('one thread is finished before the next starts', () => {
+  const s = startSession(g, 'quad', { shortmult: 'gap', factor: 'gap', sqrt: 'gap', discr: 'gap', lineq: 'mastered', common: 'mastered', polymult: 'mastered', powers: 'mastered', subst: 'mastered' })
+  expect(route(g, s).steps).toEqual(['shortmult', 'factor', 'sqrt', 'discr', 'quad'])
+})
+test('a passed step leaves the route, a failed one stays', () => {
+  const s = wrong(wrong(start('s1')))
+  expect(route(g, completeStep(g, s, 'shortmult', true)).steps).toEqual(['factor', 'quad'])
+  expect(completeStep(g, s, 'shortmult', false)).toEqual(s)
+})
+test('only the first step can be passed', () => {
+  const s = wrong(wrong(start('s1')))
+  expect(completeStep(g, s, 'quad', true)).toEqual(s)
+})
+test('passing the goal finishes the route', () => {
+  const s = completeStep(g, right(start('s1')), 'quad', true)
+  expect(route(g, s).steps).toEqual([])
 })
