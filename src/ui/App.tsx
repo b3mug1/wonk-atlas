@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { currentSkill } from '../core/diagnosis'
 import { dataset } from '../data/dataset'
 import { validate } from '../data/validate'
@@ -19,6 +19,8 @@ export function App({ errors = datasetErrors }: { errors?: string[] }) {
   const t = useT()
   const isPhone = useIsPhone()
   const { lang, session, selected } = useApp()
+  const [started, setStarted] = useState(false)
+  if (session && !started) setStarted(true)
   useEffect(() => { document.documentElement.lang = lang }, [lang])
 
   if (errors.length) {
@@ -29,7 +31,7 @@ export function App({ errors = datasetErrors }: { errors?: string[] }) {
       </main>
     )
   }
-  if (!session) return <><Header /><GoalPicker /></>
+  if (!session) return <><Header /><GoalPicker returning={started} /></>
 
   const asking = currentSkill(session)
   const panel = asking

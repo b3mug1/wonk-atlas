@@ -5,7 +5,7 @@ import {
 import { useEffect, useMemo } from 'react'
 import { currentSkill, route, type Session } from '../core/diagnosis'
 import { layout } from '../core/layout'
-import { displayStatus, NODE, visibleIds } from '../core/view'
+import { displayStatus, hiddenCount, NODE, visibleIds } from '../core/view'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
 import { graph, useApp } from '../store'
@@ -77,5 +77,12 @@ function Flow({ session }: { session: Session }) {
 }
 
 export function PathMap({ session }: { session: Session }) {
-  return <div className="map"><ReactFlowProvider><Flow session={session} /></ReactFlowProvider></div>
+  const t = useT()
+  const hidden = hiddenCount(graph, session, useApp((s) => s.expanded))
+  return (
+    <div className="map">
+      <ReactFlowProvider><Flow session={session} /></ReactFlowProvider>
+      {hidden > 0 && <p className="map-full" role="status">{t(ui.mapFull)} {hidden}</p>}
+    </div>
+  )
 }

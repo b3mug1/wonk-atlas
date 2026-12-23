@@ -24,6 +24,9 @@ test.each<[string, (d: Dataset) => void, string]>([
   ['askable skill without a question', (d) => { d.questions = d.questions.filter((q) => q.skillId !== 'sqrt') }, 'sqrt'],
   ['correct out of range', (d) => { d.questions[0].correct = 9 }, 'neg'],
   ['missing translation', (d) => { d.skills[3].title.kk = ' ' }, 'fractions'],
+  ['no students', (d) => { d.students = [] }, 'учеников'],
+  ['no goals', (d) => { d.goals = [] }, 'целей'],
+  ['same answer twice', (d) => { d.questions[0].options[1] = d.questions[0].options[0] }, 'neg'],
   ['missing goal', (d) => d.goals.push('nogoal'), 'nogoal'],
 ])('reports %s', (_name, breakIt, culprit) => {
   const d = copy()

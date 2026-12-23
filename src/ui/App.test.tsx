@@ -44,6 +44,17 @@ test('a topic nobody asked about is called unchecked, not unstudied', () => {
   click(/^Разложение на множители/)
   expect(screen.getByRole('button', { name: /^Формулы сокращённого умножения/ }).textContent).toContain('Не проверено')
 })
+test('keyboard focus is never lost', () => {
+  render(<App />)
+  expect(document.activeElement).toBe(document.body) // first load does not steal focus
+  click(/^Квадратные уравнения/)
+  click(/^Дискриминант/)
+  expect(document.activeElement?.textContent).toContain('Дискриминант')
+  click('Закрыть')
+  expect(document.activeElement).not.toBe(document.body)
+  click('Начать заново')
+  expect(document.activeElement?.textContent).toBe('Что не получается?')
+})
 test('language switches in the middle of a check', () => {
   render(<App />)
   click(/^Квадратные уравнения/)

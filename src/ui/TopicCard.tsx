@@ -11,9 +11,13 @@ export function TopicCard({ session, id }: { session: Session; id: string }) {
   const t = useT()
   const select = useApp((s) => s.select)
   const status = displayStatus(graph, session, id)
+  const close = () => {
+    select(null)
+    document.querySelector<HTMLElement>('.panel h2')?.focus()
+  }
   return (
     <section className="topic" aria-live="polite">
-      <button className="ghost close" aria-label={t(ui.close)} onClick={() => select(null)}>×</button>
+      <button className="ghost close" aria-label={t(ui.close)} onClick={close}>×</button>
       <h3>{t(skillOf(id).title)}</h3>
       <p className="status"><StatusIcon status={status} />{t(ui[status])}</p>
       <ul>

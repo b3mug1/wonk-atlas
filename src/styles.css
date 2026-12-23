@@ -25,7 +25,7 @@ button, select { cursor: pointer; }
 button { text-align: left; transition: border-color .15s ease-out, background-color .15s ease-out; }
 button:hover { border-color: var(--primary); }
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
-h2:focus { outline: none; }
+h1:focus, h2:focus, .lens-center:focus { outline: none; }
 .ghost { border-color: transparent; background: none; color: var(--primary-strong); }
 
 .icon { flex: none; }
@@ -57,7 +57,8 @@ h2:focus { outline: none; }
 .found { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .work { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
-.map { height: 100%; background: radial-gradient(circle at 50% 0, var(--tint), var(--bg) 60%); }
+.map-full { position: absolute; left: 16px; bottom: 16px; max-width: 420px; padding: 8px 12px; font-size: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
+.map { position: relative; height: 100%; background: radial-gradient(circle at 50% 0, var(--tint), var(--bg) 60%); }
 .side { padding: 24px; border-left: 1px solid var(--border); background: var(--surface); display: grid; gap: 24px; align-content: start; }
 .panel { display: grid; gap: 12px; }
 .counter { color: var(--primary-strong); font-weight: 600; }

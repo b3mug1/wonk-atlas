@@ -1,4 +1,4 @@
-import { route, statusOf, type Session } from './diagnosis'
+import { currentSkill, route, statusOf, type Session } from './diagnosis'
 import type { Graph } from './graph'
 
 export const MAX_NODES = 15
@@ -6,13 +6,19 @@ export const NODE = { width: 240, height: 72 }
 
 export type Display = 'goal' | 'mastered' | 'practice' | 'check' | 'notYet'
 
-export function visibleIds(g: Graph, s: Session, expanded: string[]): string[] {
+/** Everything that is open, most important first. */
+function openIds(g: Graph, s: Session, expanded: string[]): string[] {
   const { steps } = route(g, s)
-  const ids = new Set([s.goalId, ...steps, ...g.prereqs(s.goalId), ...steps.flatMap(g.prereqs)])
+  const asking = currentSkill(s)
+  const ids = new Set([s.goalId, ...(asking ? [asking] : []), ...steps, ...g.prereqs(s.goalId), ...steps.flatMap(g.prereqs)])
   // A Set visits items added while iterating, so nested expansions open only under a visible parent.
   for (const id of ids) if (expanded.includes(id)) g.prereqs(id).forEach((p) => ids.add(p))
-  return [...ids].slice(0, MAX_NODES)
+  return [...ids]
 }
+
+export const visibleIds = (g: Graph, s: Session, expanded: string[]) => openIds(g, s, expanded).slice(0, MAX_NODES)
+export const hiddenCount = (g: Graph, s: Session, expanded: string[]) =>
+  Math.max(0, openIds(g, s, expanded).length - MAX_NODES)
 
 /** Everything the goal relies on that is not hidden behind an already mastered skill. */
 function openChain(g: Graph, s: Session): Set<string> {

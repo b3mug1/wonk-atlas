@@ -32,7 +32,7 @@ const begin = (goalId: string, studentId: string) => ({
 
 export const useApp = create<AppState>()((set) => ({
   lang: 'ru',
-  studentId: dataset.students[0].id,
+  studentId: dataset.students[0]?.id ?? '',
   goalId: null,
   session: null,
   ...fresh,

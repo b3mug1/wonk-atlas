@@ -15,6 +15,8 @@ export function validate(d: Dataset): string[] {
     if (!t.ru.trim() || !t.kk.trim()) errors.push(`Нет перевода: ${where}`)
   }
 
+  if (!d.students.length) errors.push('Нет учеников')
+  if (!d.goals.length) errors.push('Нет целей')
   d.skills.forEach((s) => [s.title, s.material].forEach((t) => translated(t, s.id)))
   d.edges.forEach((e) => {
     exists(e.from, `связь с ${e.to}`)
@@ -29,6 +31,11 @@ export function validate(d: Dataset): string[] {
   d.questions.forEach((q) => {
     exists(q.skillId, 'вопрос')
     ;[q.text, ...q.options].forEach((t) => translated(t, `вопрос ${q.skillId}`))
+    for (const lang of ['ru', 'kk'] as const) {
+      if (new Set(q.options.map((o) => o[lang])).size < q.options.length) {
+        errors.push(`Одинаковые варианты ответа (${lang}): вопрос ${q.skillId}`)
+      }
+    }
     if (!q.options[q.correct]) errors.push(`Нет верного варианта: вопрос ${q.skillId}`)
   })
 

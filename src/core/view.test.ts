@@ -3,7 +3,7 @@ import { dataset } from '../data/dataset'
 import { answer, currentSkill, route, startSession } from './diagnosis'
 import { buildGraph } from './graph'
 import { layout } from './layout'
-import { MAX_NODES, NODE, displayStatus, visibleIds } from './view'
+import { MAX_NODES, NODE, displayStatus, hiddenCount, visibleIds } from './view'
 
 const g = buildGraph(dataset)
 const s1 = startSession(g, 'quad', dataset.students[0].statuses)
@@ -27,6 +27,17 @@ test('never more than 15 nodes and route steps always stay', () => {
   const ids = visibleIds(g, s, g.order)
   expect(ids).toHaveLength(MAX_NODES)
   expect(ids).toEqual(expect.arrayContaining(route(g, s).steps))
+})
+test('the topic being asked is always on the map', () => {
+  const practice = Object.fromEntries(g.order.filter((id) => id !== 'neg').map((id) => [id, 'practice' as const]))
+  const s = startSession(g, 'quadineq', practice)
+  expect(currentSkill(s)).toBe('neg')
+  expect(visibleIds(g, s, [])).toContain('neg')
+})
+test('says how many opened topics did not fit', () => {
+  expect(hiddenCount(g, s1, ['discr'])).toBe(0)
+  const s = startSession(g, 'quadineq', {})
+  expect(hiddenCount(g, s, g.order)).toBe(21 - MAX_NODES) // the goal and its 20 foundations
 })
 test('display status', () => {
   expect(displayStatus(g, s1, 'quad')).toBe('goal')

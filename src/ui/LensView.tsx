@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { Session } from '../core/diagnosis'
 import { displayStatus } from '../core/view'
 import { ui } from '../i18n'
@@ -10,6 +11,13 @@ export function LensView({ session }: { session: Session }) {
   const t = useT()
   const { selected, select } = useApp()
   const id = selected ?? session.goalId
+  // The pressed button disappears when the topic changes, so focus follows the topic.
+  const center = useRef<HTMLDivElement>(null)
+  const shown = useRef(id)
+  useEffect(() => {
+    if (shown.current !== id) center.current?.focus()
+    shown.current = id
+  }, [id])
   const status = displayStatus(graph, session, id)
 
   const neighbours = (title: string, ids: string[]) => ids.length > 0 && (
@@ -34,7 +42,7 @@ export function LensView({ session }: { session: Session }) {
     <section className="lens" aria-label={t(ui.map)}>
       {selected && <button className="ghost" onClick={() => select(null)}>← {t(ui.backToGoal)}</button>}
       {selected && neighbours(t(ui.opensNext), graph.unlocks(id))}
-      <div className={`lens-center is-${status}`}>
+      <div ref={center} tabIndex={-1} className={`lens-center is-${status}`}>
         <StatusIcon status={status} />
         <span><strong>{t(skillOf(id).title)}</strong><small>{t(ui[status])}</small></span>
       </div>
