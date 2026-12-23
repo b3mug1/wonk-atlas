@@ -23,19 +23,20 @@ export function SkillNode({ id, data }: NodeProps<SkillNodeType>) {
   const isOpen = useApp((s) => s.expanded.includes(id))
   const isSelected = useApp((s) => s.selected === id)
   const { status, step, level, asking, dim, closer, folded } = data
-  const classes = ['node', 'nopan', `is-${status}`, asking && 'asking', step && 'on-route', dim && 'dim', closer && 'closer']
+  const title = t(skillOf(id).title)
+  const classes = ['node', title.length > 36 && 'long', `is-${status}`, asking && 'asking', step && 'on-route', dim && 'dim', closer && 'closer']
   return (
     <>
       <Handle type="source" position={Position.Top} isConnectable={false} />
       <button className={classes.filter(Boolean).join(' ')} aria-pressed={isSelected}
         style={{ animationDelay: `${level * 50}ms` }} onClick={() => select(id)}>
-        <StatusIcon key={status} status={status} />
-        <span className="name">{t(skillOf(id).title)}<small>{skillOf(id).grade} {t(ui.grade)}. {t(ui[status])}</small></span>
+        <span className="badge" key={status}><StatusIcon status={status} /></span>
+        <span className="name">{title}<small><span className="sr-only">{skillOf(id).grade} {t(ui.grade)}. </span>{t(ui[status])}</small></span>
         {step && <b className="num">{step}</b>}
       </button>
       {(folded > 0 || isOpen) && (
         <button className={dim ? 'more nopan nodrag dim' : 'more nopan nodrag'} aria-expanded={isOpen} onClick={() => unfold(id)}
-          aria-label={`${t(ui.folded)}: ${folded}. ${t(skillOf(id).title)}`}>
+          aria-label={`${t(ui.folded)}: ${folded}. ${title}`}>
           {isOpen ? '−' : `+${folded}`}
         </button>
       )}

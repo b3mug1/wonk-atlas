@@ -46,3 +46,5 @@ g10-derivative-rules
 g10-chain-trig-derivatives
 g10-derivative-monotonicity
 g10-derivative-extrema
+g8-trigonometric-identities
+g10-trig-equations-basic

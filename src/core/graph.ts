@@ -5,6 +5,7 @@ export interface Graph {
   order: string[]
   prereqs(id: string): string[]
   unlocks(id: string): string[]
+  grade(id: string): number
 }
 
 export function buildGraph(d: Dataset): Graph {
@@ -23,5 +24,6 @@ export function buildGraph(d: Dataset): Graph {
     order.push(id)
   }
   d.skills.forEach((s) => visit(s.id))
-  return { order, prereqs, unlocks: pick('from', 'to') }
+  const grades = new Map(d.skills.map((s) => [s.id, s.grade ?? 0]))
+  return { order, prereqs, unlocks: pick('from', 'to'), grade: (id) => grades.get(id) ?? 0 }
 }

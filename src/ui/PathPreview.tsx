@@ -1,4 +1,5 @@
 import { preview, startSession } from '../core/diagnosis'
+import { SELF } from '../core/navigation'
 import { ui } from '../i18n'
 import { graph, profileOf, skillOf, useApp } from '../store'
 import { useT } from './hooks'
@@ -39,7 +40,7 @@ export function PathPreview({ goalId }: { goalId: string }) {
           })}
         </ol>
       </div>
-      <p>{t(stops[0].known && stops.length > 1 ? ui.pathKnown : ui.pathUnknown)}</p>
+      <p>{t(studentId === SELF ? ui.pathSelf : stops[0].known && stops.length > 1 ? ui.pathKnown : ui.pathUnknown)}</p>
     </section>
   )
 }

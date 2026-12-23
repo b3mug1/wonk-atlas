@@ -6,3 +6,13 @@ export const Logo = () => (
     <path fill="currentColor" fillRule="evenodd" d={letters} />
   </svg>
 )
+
+/** The face from the letter O of the wordmark: it shows the way on the map. */
+export const Robot = () => (
+  <svg className="robot" viewBox="72 -2 61 57" aria-hidden="true">
+    <rect className="robot-body" x="74" width="57" height="41" rx="6" />
+    <rect className="robot-body" x="74" y="45" width="57" height="8" rx="3" />
+    <rect className="robot-face" x="84" y="8" width="37" height="25" rx="5" />
+    <g className="robot-eyes"><rect x="92" y="14" width="8" height="12" rx="3" /><rect x="105" y="14" width="8" height="12" rx="3" /></g>
+  </svg>
+)

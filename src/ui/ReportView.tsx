@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { route } from '../core/diagnosis'
+import { goalPath, navigate } from '../core/navigation'
 import { writeLink, type Snapshot } from '../core/link'
 import { planOf } from '../core/plan'
 import { reportOf } from '../core/report'
@@ -35,12 +36,12 @@ export function ReportView({ report, shared = false }: { report: Snapshot; share
     { title: ui.byAnswers, items: answers.map(({ id, right }) => `${name(id)}: ${t(right ? ui.answered : ui.wrong).toLowerCase()}`) },
     { title: ui.notChecked, items: unchecked.map(name) },
   ].filter((b) => b.items.length > 0)
-  const title = `${t(student.name)}, ${student.grade} ${t(ui.grade)}`
+  const title = student.self ? t(ui.myReport) : `${t(student.name)}, ${student.grade} ${t(ui.grade)}`
   const goal = `${t(ui.reportGoal)}: ${name(session.goalId)}`
 
   const share = async () => {
     const text = `${title}. ${goal}. ${t(ui.reportLink)}:`
-    const url = location.origin + location.pathname + writeLink(dataset, { ...report, lang })
+    const url = location.origin + goalPath(report.studentId, session.goalId, true) + writeLink(dataset, { ...report, lang })
     try {
       if (navigator.share) await navigator.share({ text, url })
       else {
@@ -56,7 +57,7 @@ export function ReportView({ report, shared = false }: { report: Snapshot; share
   return (
     <main className="report">
       <div className="report-actions">
-        {shared ? <a href="#">{t(ui.openSite)}</a>
+        {shared ? <a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }}>{t(ui.openSite)}</a>
           : <button className="ghost" onClick={() => showReport(false)}><span aria-hidden="true">← </span>{t(ui.backToRoute)}</button>}
         <button onClick={() => window.print()}>{t(ui.print)}</button>
         <button className="primary" onClick={share}>{t(ui.share)}</button>

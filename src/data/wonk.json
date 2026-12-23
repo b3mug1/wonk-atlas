@@ -1030,9 +1030,54 @@
      "lang": "ru"
     }
    }
+  },
+  {
+   "id": "g8-trigonometric-identities",
+   "grade": 8,
+   "title": {
+    "ru": "Основные тригонометрические тождества",
+    "kk": "Негізгі тригонометриялық тепе-теңдіктер"
+   },
+   "about_ru": "Выводи и применяй основные тригонометрические тождества и связи между тригонометрическими функциями дополнительных углов.",
+   "dependents": 4,
+   "video": {
+    "ru": {
+     "title": "Основное тригонометрическое тождество. 8 класс.",
+     "url": "https://www.youtube.com/watch?v=Fkd6MAOuHHs",
+     "lang": "ru"
+    }
+   }
+  },
+  {
+   "id": "g10-trig-equations-basic",
+   "grade": 10,
+   "title": {
+    "ru": "Простейшие тригонометрические уравнения",
+    "kk": "Ең қарапайым тригонометриялық теңдеулер"
+   },
+   "about_ru": "Решай простейшие тригонометрические уравнения и уравнения, содержащие обратные тригонометрические функции.",
+   "dependents": 3,
+   "video": {
+    "ru": {
+     "title": "Простейшие тригонометрические уравнения. y=sinx. 2 часть. 10 класс.",
+     "url": "https://www.youtube.com/watch?v=P6ZQh9zJM_4",
+     "lang": "ru"
+    },
+    "kk": {
+     "title": "Тригонометриялық теңдеулер. 10 сынып.",
+     "url": "https://www.youtube.com/watch?v=-zSvQCVNW0k",
+     "lang": "kk"
+    }
+   }
   }
  ],
  "edges": [
+  {
+   "from": "g9-trig-functions-unit-circle",
+   "to": "g10-trig-equations-basic",
+   "why_ru": "Нахождение углов по значениям функций",
+   "approved": true
+  },
   {
    "from": "g5-fraction-multiplication-division",
    "to": "g5-fraction-word-problems",
@@ -1049,6 +1094,12 @@
    "from": "g10-trigonometric-functions",
    "to": "g10-chain-trig-derivatives",
    "why_ru": "Формулы производных тригонометрических функций",
+   "approved": true
+  },
+  {
+   "from": "g8-trigonometric-identities",
+   "to": "g10-trig-equations-basic",
+   "why_ru": null,
    "approved": true
   },
   {
@@ -1358,6 +1409,12 @@
    "approved": false
   },
   {
+   "from": "g8-trigonometric-ratios",
+   "to": "g8-trigonometric-identities",
+   "why_ru": "Тождества выводятся из определений отношений",
+   "approved": false
+  },
+  {
    "from": "g9-angle-radian-measure",
    "to": "g9-trig-functions-unit-circle",
    "why_ru": "Углы единичной окружности задаются в радианах",
@@ -1391,6 +1448,12 @@
    "from": "g10-inverse-functions",
    "to": "g10-inverse-trig-graphs",
    "why_ru": "Симметрия графиков обратных функций",
+   "approved": false
+  },
+  {
+   "from": "g10-trigonometric-functions",
+   "to": "g10-trig-equations-basic",
+   "why_ru": "Графики и значения тригонометрических функций",
    "approved": false
   },
   {
@@ -1460,6 +1523,12 @@
    "approved": false
   },
   {
+   "from": "g8-right-triangle-theorems",
+   "to": "g8-trigonometric-identities",
+   "why_ru": "Основное тождество связано с теоремой Пифагора",
+   "approved": false
+  },
+  {
    "from": "g8-trigonometric-ratios",
    "to": "g9-trig-functions-unit-circle",
    "why_ru": "Расширяет отношения острых углов на окружность",
@@ -1481,6 +1550,12 @@
    "from": "g10-trigonometric-functions",
    "to": "g10-inverse-trig-values",
    "why_ru": "Связь обратных и прямых функций",
+   "approved": false
+  },
+  {
+   "from": "g10-inverse-trig-values",
+   "to": "g10-trig-equations-basic",
+   "why_ru": "Решение уравнений через обратные функции",
    "approved": false
   },
   {
@@ -1635,9 +1710,11 @@
    "goals": [
     "g10-chain-trig-derivatives",
     "g10-derivative-extrema",
-    "g10-trigonometric-functions"
+    "g10-trigonometric-functions",
+    "g10-trig-equations-basic"
    ],
    "statuses": {
+    "g8-trigonometric-identities": "gap",
     "g9-trig-functions-unit-circle": "needs_review",
     "g10-function-basics-transformations": "mastered",
     "g10-function-properties": "mastered",

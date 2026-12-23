@@ -3,7 +3,7 @@ import type { Graph } from './graph'
 import type { Status } from './types'
 
 export const MAX_NODES = 15
-export const NODE = { width: 280, height: 68 }
+export const NODE = { width: 296, height: 60 }
 
 export type Display = 'goal' | Exclude<Status, 'unknown'> | 'check' | 'notYet'
 
@@ -38,4 +38,14 @@ export function displayStatus(g: Graph, s: Session, id: string): Display {
   const status = statusOf(s, id)
   if (status !== 'unknown') return status
   return openChain(g, s).has(id) ? 'check' : 'notYet'
+}
+
+/**
+ * Where the camera of a small screen looks along one axis: at `wish`, but not past the ends of the map.
+ * `free` is kept clear at both ends of the screen. A map that fits whole stands in the middle.
+ */
+export function lookAt(wish: number, [from, to]: [number, number], size: number, free: [number, number], zoom: number): number {
+  const first = from + (size / 2 - free[0]) / zoom
+  const last = to - (size / 2 - free[1]) / zoom
+  return first > last ? (first + last) / 2 : Math.min(last, Math.max(first, wish))
 }

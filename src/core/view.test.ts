@@ -3,7 +3,7 @@ import { algebra as dataset } from '../test/algebra'
 import { answer, currentSkill, route, startSession } from './diagnosis'
 import { buildGraph } from './graph'
 import { layout, visibleEdges } from './layout'
-import { MAX_NODES, NODE, displayStatus, hiddenCount, visibleIds } from './view'
+import { MAX_NODES, NODE, displayStatus, hiddenCount, lookAt, visibleIds } from './view'
 
 const g = buildGraph(dataset)
 const s1 = startSession(g, 'quad', dataset.students[0].statuses)
@@ -78,6 +78,21 @@ test('a short way gets more air between levels than a long one', () => {
     return p.n0.y - p.n1.y - NODE.height
   }
   expect(gap(4)).toBe(56)
-  expect(gap(11)).toBeGreaterThanOrEqual(16)
-  expect(gap(11)).toBeLessThan(20)
+  expect(gap(11)).toBeCloseTo(24)
+})
+test('a long chain winds like a road instead of standing in one column', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e']
+  const p = layout(ids, ids.slice(1).map((to, i) => ({ from: ids[i], to, why: null })))
+  const xs = ids.map((id) => p[id].x)
+  expect(new Set(xs).size).toBe(3)
+  xs.slice(1).forEach((x, i) => expect(Math.abs(x - xs[i])).toBeGreaterThan(60))
+})
+test('the phone camera looks at the topic and does not show empty space past the map', () => {
+  // A map 1000 long, a screen 400 long, 50 and 20 are kept free at its ends.
+  const look = (wish: number, size = 400) => lookAt(wish, [0, 1000], size, [50, 20], 1)
+  expect(look(500)).toBe(500)
+  expect(look(0)).toBe(150) // the first card starts 50 from the edge
+  expect(look(1000)).toBe(820) // the last one ends 20 from the other edge
+  expect(lookAt(0, [0, 1000], 400, [50, 20], 0.5)).toBe(300)
+  expect(look(0, 2000)).toBe(485) // the whole map fits, so it stands in the middle of the free part
 })

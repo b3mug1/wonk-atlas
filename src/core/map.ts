@@ -1,6 +1,6 @@
 import { currentSkill, isDone, route, statusOf, type Session } from './diagnosis'
 import type { Graph } from './graph'
-import { layout, visibleEdges } from './layout'
+import { floorsOf, plan, visibleEdges } from './layout'
 import type { Edge } from './types'
 import { visibleIds } from './view'
 
@@ -12,7 +12,8 @@ export function mapOf(g: Graph, edges: Edge[], s: Session, expanded: string[]) {
   const onWay = [...steps, ...via]
   /** How many direct foundations of a topic are not on the map yet. */
   const folded = Object.fromEntries(ids.map((id) => [id, g.prereqs(id).filter((p) => !ids.includes(p)).length]))
-  return { ids, asking, steps, onWay, folded, links: visibleEdges(ids, edges, onWay), place: layout(ids, edges, onWay) }
+  const { place, lanes } = plan(ids, edges, onWay, g.grade)
+  return { ids, asking, steps, onWay, folded, links: visibleEdges(ids, edges, onWay), place, lanes, floors: floorsOf(place, g.grade) }
 }
 
 /** The shortest way from a topic up to the goal; empty when there is none. */

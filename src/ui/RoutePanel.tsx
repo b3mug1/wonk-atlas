@@ -1,4 +1,5 @@
 import { closerTopics, mapOf, wayOnMap } from '../core/map'
+import { dominoPath, navigate } from '../core/navigation'
 import { nextStep, route, type Session } from '../core/diagnosis'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
@@ -83,6 +84,7 @@ export function RoutePanel({ session }: { session: Session }) {
                   <button className="ghost why" aria-expanded={explaining} onClick={explain}>{t(ui.whyFirst)}</button>
                   {explaining && <WayList way={wayOnMap(mapOf(graph, dataset.edges, session, expanded), id, session.goalId)} />}
                 </>}
+                {i === 0 && !!dependents && <button className="ghost why" onClick={() => navigate(dominoPath(studentId, session.goalId))}>{t(ui.showDomino)}</button>}
                 {i === 0 && <button className="primary" onClick={startRepeat}>{t(ui.checkMyself)}</button>}
               </div>
             </li>

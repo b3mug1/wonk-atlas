@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { L10n, Lang } from '../core/types'
 import { tr } from '../i18n'
 import { useApp } from '../store'
@@ -26,7 +26,20 @@ export function useFocusOn(key: string) {
   return ref
 }
 
-/** Phones and tablets: the map needs a wide screen to stay readable. */
+/** The size of an element, kept up to date. Zero until it is measured. */
+export function useSize<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  useEffect(() => {
+    const box = ref.current!
+    const watch = new ResizeObserver(() => setSize({ width: box.clientWidth, height: box.clientHeight }))
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [])
+  return [ref, size] as const
+}
+
+/** Phones and tablets: the map opens close up and moves under a finger. */
 const PHONE = '(max-width: 1023px)'
 export function useIsPhone() {
   return useSyncExternalStore(

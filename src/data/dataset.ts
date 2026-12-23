@@ -1,3 +1,4 @@
+import { SELF, SELF_GOAL } from '../core/navigation'
 import type { Dataset, L10n, Skill, Status, Variant } from '../core/types'
 import { questions, type Draft } from './questions'
 import { aboutKk, aboutRuFixes, evidence, studentTexts, whyKk } from './texts'
@@ -29,10 +30,16 @@ export const dataset: Dataset = {
     return pair ? [{ skillId: id, ...variant(pair[0], i), again: variant(pair[1], i + 1) }] : []
   }),
   goals: [...new Set(wonk.students.flatMap((s) => s.goals))],
-  students: wonk.students.map((s) => ({
-    ...s,
-    ...studentTexts[s.id],
-    statuses: s.statuses as unknown as Record<string, Status>,
-    evidence: evidence[s.id] ?? {},
-  })),
+  students: [
+    ...wonk.students.map((s) => ({
+      ...s,
+      ...studentTexts[s.id],
+      statuses: s.statuses as unknown as Record<string, Status>,
+      evidence: evidence[s.id] ?? {},
+    })),
+    {
+      id: SELF, self: true, name: { ru: 'Это я', kk: 'Бұл мен' }, statuses: {}, confirmedGaps: 0,
+      goals: [SELF_GOAL, 'g6-proportion-word-problems', 'g10-trig-equations-basic'],
+    },
+  ],
 }

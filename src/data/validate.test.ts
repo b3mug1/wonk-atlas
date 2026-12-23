@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { answer, currentSkill, route, startSession } from '../core/diagnosis'
 import { buildGraph } from '../core/graph'
-import { layout } from '../core/layout'
+import { mapOf } from '../core/map'
 import type { Dataset } from '../core/types'
 import { NODE, visibleIds } from '../core/view'
 import { algebra } from '../test/algebra'
@@ -14,7 +14,7 @@ const student = (name: string) => dataset.students.find((s) => s.name.ru === nam
 
 test('WONK slice is valid', () => {
   expect(validate(dataset)).toEqual([])
-  expect(dataset.skills).toHaveLength(48)
+  expect(dataset.skills).toHaveLength(50)
   expect(dataset.questions.every((q) => q.again)).toBe(true)
 })
 test('correct answers are not always in the same place', () => {
@@ -33,20 +33,84 @@ test('Amir: the way to quadratic equations starts at special products', () => {
     'g7-special-products', 'g7-factorization', 'g8-quadratic-trinomials', 'g6-linear-equations', 'g8-solving-quadratic-equations',
   ])
 })
+test('Aidana: the way to trigonometric equations includes the identities from grade 8', () => {
+  const aidana = student('Айдана')
+  expect(aidana.goals).toContain('g10-trig-equations-basic')
+  expect(aidana.evidence!['g8-trigonometric-identities'].ru).toContain('квадрат')
+  let s = startSession(g, 'g10-trig-equations-basic', aidana.statuses)
+  while (currentSkill(s)) s = answer(g, s, currentSkill(s)!, true)
+  const { steps } = route(g, s)
+  expect(steps).toEqual(expect.arrayContaining(['g8-trigonometric-identities', 'g9-trig-functions-unit-circle']))
+  expect(steps.at(-1)).toBe('g10-trig-equations-basic')
+})
+test('no gap or topic to review that works confirm is left without a goal that leads to it', () => {
+  for (const st of dataset.students) {
+    const reached = new Set(st.goals)
+    for (const id of reached) g.prereqs(id).forEach((p) => reached.add(p))
+    const weak = Object.keys(st.statuses).filter((id) => st.statuses[id] !== 'mastered')
+    expect(weak.filter((id) => !reached.has(id)), st.id).toEqual([])
+    expect(weak.filter((id) => st.statuses[id] === 'gap'), st.id).toHaveLength(st.confirmedGaps!)
+  }
+})
 test('every student can finish every goal, and the map stays readable on a 1366x768 laptop', () => {
   for (const st of dataset.students) for (const goal of st.goals!) for (const correct of [true, false]) {
     let s = startSession(g, goal, st.statuses)
     while (currentSkill(s)) s = answer(g, s, currentSkill(s)!, correct)
-    const { steps, via } = route(g, s)
-    const ids = visibleIds(g, s, [])
+    const { steps } = route(g, s)
+    const { ids, place } = mapOf(g, dataset.edges, s, [])
     expect(steps.at(-1)).toBe(goal)
     expect(ids).toEqual(expect.arrayContaining(steps))
-    const p = Object.values(layout(ids, dataset.edges, [...steps, ...via]))
+    const p = Object.values(place)
     const size = (axis: 'x' | 'y', card: number) =>
       Math.max(...p.map((c) => c[axis])) - Math.min(...p.map((c) => c[axis])) + card
-    // Map area: 1366 - 360 panel, 768 - 61 header, room for the controls on the right and the legend below.
-    const zoom = Math.min(1, 918 / size('x', NODE.width), 631 / size('y', NODE.height))
+    // Map area: 1366 - 360 panel, 768 - 61 header, room for the grades on the left, the controls on the right and the legend below.
+    const zoom = Math.min(1, 870 / size('x', NODE.width), 631 / size('y', NODE.height))
     expect(zoom, `${st.id} ${goal} ${correct}`).toBeGreaterThanOrEqual(0.69)
+  }
+})
+test('a long link goes between the cards of the rows it passes, never behind them', () => {
+  let passed = 0
+  for (const st of dataset.students) for (const goal of st.goals!) for (const correct of [true, false]) {
+    let s = startSession(g, goal, st.statuses)
+    while (currentSkill(s)) s = answer(g, s, currentSkill(s)!, correct)
+    const { links, place, lanes } = mapOf(g, dataset.edges, s, [])
+    for (const { from, to } of links) {
+      const between = [...new Set(Object.values(place).map((p) => p.y))].filter((y) => y < place[from].y && y > place[to].y).sort((a, b) => b - a)
+      const lane = lanes[`${from}-${to}`]
+      expect(lane.map((p) => p.y)).toEqual(between)
+      for (const p of lane) {
+        passed++
+        for (const card of Object.values(place)) if (card.y === p.y) {
+          expect(p.x < card.x - 8 || p.x > card.x + NODE.width + 8, `${goal} ${from} ${to}`).toBe(true)
+        }
+      }
+    }
+  }
+  expect(passed).toBeGreaterThan(10)
+})
+test('a long link turns only where a card is in its way', () => {
+  const goal = 'g8-solving-quadratic-equations'
+  let s = startSession(g, goal, student('Амир').statuses)
+  while (currentSkill(s)) s = answer(g, s, currentSkill(s)!, false)
+  const lane = mapOf(g, dataset.edges, s, []).lanes[`g6-linear-equations-${goal}`]
+  expect(lane.length).toBeGreaterThan(5)
+  const turns = lane.slice(1).filter((p, i) => Math.abs(p.x - lane[i].x) > 1)
+  expect(turns.length).toBeLessThanOrEqual(2)
+})
+test('the map is built in floors: every topic of a higher grade stands above every topic of a lower one', () => {
+  for (const st of dataset.students) for (const goal of st.goals!) for (const correct of [true, false]) {
+    let s = startSession(g, goal, st.statuses)
+    while (currentSkill(s)) s = answer(g, s, currentSkill(s)!, correct)
+    const { ids, place, floors } = mapOf(g, dataset.edges, s, [])
+    const grade = (id: string) => g.grade(id)
+    expect(floors.map((f) => f.grade)).toEqual([...new Set(ids.map(grade))].sort((a, b) => b - a))
+    for (const id of ids) {
+      const floor = floors.find((f) => f.grade === grade(id))!
+      expect(place[id].y, `${st.id} ${goal} ${id}`).toBeGreaterThanOrEqual(floor.top)
+      expect(place[id].y + NODE.height).toBeLessThanOrEqual(floor.bottom)
+    }
+    floors.slice(1).forEach((f, i) => expect(f.top).toBe(floors[i].bottom))
+    for (const e of dataset.edges) if (place[e.from] && place[e.to]) expect(place[e.from].y).toBeGreaterThan(place[e.to].y)
   }
 })
 test.each<[string, (d: Dataset) => void, string]>([
@@ -79,7 +143,7 @@ test('a gap confirmed by works never disappears behind a topic that was not chec
   expect(visibleIds(graph, s, [])).toEqual(expect.arrayContaining([...r.steps, ...r.via]))
 })
 test('links suggested by AI keep their mark', () => {
-  expect(dataset.edges.filter((e) => e.proposed)).toHaveLength(64)
+  expect(dataset.edges.filter((e) => e.proposed)).toHaveLength(68)
   const link = (from: string, to: string) => dataset.edges.find((e) => e.from === from && e.to === to)
   expect(link('g7-special-products', 'g7-factorization')?.proposed).toBe(true)
   expect(link('g7-special-products', 'g8-quadratic-trinomials')?.proposed).toBe(false)

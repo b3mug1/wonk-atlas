@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { dataset } from '../data/dataset'
 import { repairUi } from '../data/repairs'
 import { ui } from '../i18n'
-import { graph, skillOf, useApp } from '../store'
+import { graph, hasRepair, skillOf, useApp } from '../store'
+import { DominoEntry } from './DominoView'
 import { useT } from './hooks'
 import { PathPreview } from './PathPreview'
 
@@ -20,17 +21,18 @@ export function GoalPicker({ returning, onRepair }: { returning: boolean; onRepa
   const visible = Object.values(student.statuses).filter((s) => s === 'gap').length
   return (
     <main className="picker">
+      <DominoEntry />
       <div className="choose">
         <div className="students" role="group" aria-label={t(ui.who)}>
           {dataset.students.map((s) => (
             <button key={s.id} aria-pressed={s.id === studentId} onClick={() => setStudent(s.id)}>
-              {t(s.name)}, {s.grade} {t(ui.grade)}
+              {t(s.name)}{!s.self && `, ${s.grade} ${t(ui.grade)}`}
             </button>
           ))}
         </div>
         <h1 ref={heading} tabIndex={-1}>{t(ui.pickTitle)}</h1>
         <p className="lead">{t(ui.pickHint)}</p>
-        {onRepair && <section className="repair-entry">
+        {onRepair && hasRepair(studentId) && <section className="repair-entry">
           <h2>{t(repairUi.title)}</h2>
           <p>{t(repairUi.intro)}</p>
           <button className="primary" onClick={onRepair}>{t(repairUi.start)} →</button>
@@ -53,7 +55,7 @@ export function GoalPicker({ returning, onRepair }: { returning: boolean; onRepa
       <PathPreview goalId={shown} />
       <section className="profile">
         {student.goal && <p><strong>{t(ui.goal)}:</strong> {t(student.goal)}</p>}
-        <p className="muted">{t(ui.confirmedGaps)}: {confirmed}{visible < confirmed && ` (${t(ui.inSlice)}: ${visible})`}</p>
+        {student.self ? <p className="muted">{t(ui.selfHint)}</p> : <p className="muted">{t(ui.confirmedGaps)}: {confirmed}{visible < confirmed && ` (${t(ui.inSlice)}: ${visible})`}</p>}
         {!!student.assumedGaps && <p className="muted">{t(ui.assumedGaps).replace('{n}', String(student.assumedGaps))}</p>}
         {!!passed[studentId]?.length && <button className="ghost" onClick={clearProgress}>{t(ui.clearProgress)}</button>}
       </section>

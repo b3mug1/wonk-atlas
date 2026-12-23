@@ -2,15 +2,16 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { currentSkill } from '../core/diagnosis'
 import { isReportLink, readLink } from '../core/link'
 import { today } from '../core/plan'
+import { currentLocation, navigate, onNavigation, pageAt, repairPath } from '../core/navigation'
 import { dataset } from '../data/dataset'
 import { validate } from '../data/validate'
 import { ui } from '../i18n'
-import { planStart, useApp } from '../store'
+import { hasRepair, planStart, useApp } from '../store'
 import { CheckPanel, RepeatPanel } from './CheckPanel'
+import { DominoView } from './DominoView'
 import { GoalPicker } from './GoalPicker'
 import { Header } from './Header'
 import { useIsPhone, useT } from './hooks'
-import { LensView } from './LensView'
 import { PathMap } from './PathMap'
 import { ReportView } from './ReportView'
 import { RepairView } from './RepairView'
@@ -19,21 +20,24 @@ import { TopicCard } from './TopicCard'
 
 const datasetErrors = validate(dataset)
 
-const onHash = (changed: () => void) => {
-  window.addEventListener('hashchange', changed)
-  return () => window.removeEventListener('hashchange', changed)
-}
-
 export function App({ errors = datasetErrors }: { errors?: string[] }) {
   const t = useT()
   const isPhone = useIsPhone()
   const app = useApp()
-  const { lang, session, selected, repeating, report, setLang } = app
-  const hash = useSyncExternalStore(onHash, () => location.hash)
+  const { lang, session, selected, repeating, setLang, restoreRoute } = app
+  const address = useSyncExternalStore(onNavigation, currentLocation)
+  const [pathname, hashPart] = address.split('#')
+  const hash = hashPart === undefined ? '' : `#${hashPart}`
+  const page = useMemo(() => pageAt(pathname), [pathname])
+  const student = 'studentId' in page ? dataset.students.find((s) => s.id === page.studentId) : undefined
+  const valid = page.kind === 'home' || (student && ('goalId' in page ? student.goals?.includes(page.goalId) : hasRepair(student.id)))
   const shared = useMemo(() => readLink(dataset, hash), [hash])
   useEffect(() => { if (shared) setLang(shared.lang) }, [shared, setLang])
+  useEffect(() => {
+    if (!shared && !isReportLink(hash) && valid && 'studentId' in page) restoreRoute(page.studentId, 'goalId' in page ? page.goalId : undefined)
+  }, [page, valid, shared, hash, restoreRoute])
   const [started, setStarted] = useState(false)
-  const [repair, setRepair] = useState(false)
+  const [wide, setWide] = useState(false)
   if (session && !started) setStarted(true)
   useEffect(() => { document.documentElement.lang = lang }, [lang])
 
@@ -50,20 +54,27 @@ export function App({ errors = datasetErrors }: { errors?: string[] }) {
     return (
       <>
         <Header shared />
-        <main className="picker" role="alert"><p>{t(ui.brokenLink)}</p><a href="#">{t(ui.openSite)}</a></main>
+        <main className="picker" role="alert"><p>{t(ui.brokenLink)}</p><a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }}>{t(ui.openSite)}</a></main>
       </>
     )
   }
-  if (repair) return <><Header onExitRepair={() => setRepair(false)} /><RepairView key={app.studentId} onRoute={(goalId) => { app.pickGoal(goalId); setRepair(false) }} /></>
-  if (!session) return <><Header /><GoalPicker returning={started} onRepair={() => { setStarted(true); setRepair(true) }} /></>
+  if (!valid) return <><Header /><main className="picker" role="alert"><h1>{t(ui.pageMissing)}</h1><a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }}>{t(ui.home)}</a></main></>
+  if (page.kind === 'home') return <><Header /><GoalPicker returning={started} onRepair={() => { setStarted(true); navigate(repairPath(app.studentId)) }} /></>
+  if ('studentId' in page && app.studentId !== page.studentId || 'goalId' in page && session?.goalId !== page.goalId) {
+    return <><Header /><main className="picker" aria-busy="true">{t(ui.loading)}</main></>
+  }
+  if (page.kind === 'repair') return <><Header onExitRepair={() => navigate('/')} /><RepairView key={app.studentId} onRoute={app.pickGoal} /></>
+  if (!session) return null
+  if (page.kind === 'domino') return <><Header /><DominoView session={session} /></>
 
-  if (report) {
+  if (page.kind === 'report') {
     const { studentId, exams } = app
     const now = { studentId, session, lang, day: today(), start: planStart(app), exam: exams[studentId] || null }
     return <><Header /><ReportView report={now} /></>
   }
 
   const asking = currentSkill(session)
+  const full = wide && isPhone
   const panel = asking ? <CheckPanel session={session} skillId={asking} />
     : repeating ? <RepeatPanel skillId={repeating} />
     : <RoutePanel session={session} />
@@ -71,9 +82,9 @@ export function App({ errors = datasetErrors }: { errors?: string[] }) {
     <>
       <Header />
       <main className="work">
-        {isPhone ? <LensView session={session} /> : <PathMap session={session} />}
-        <aside className={asking || repeating ? 'side' : 'side done'}>
-          {selected && <TopicCard session={session} id={selected} />}
+        <PathMap session={session} full={full} setFull={setWide} />
+        <aside className={asking || repeating ? 'side' : 'side done'} inert={full}>
+          {selected && !full && <TopicCard session={session} id={selected} />}
           {panel}
         </aside>
       </main>

@@ -5,11 +5,15 @@ import { addDays, planOf, today } from './core/plan'
 import { buildGraph } from './core/graph'
 import type { Lang, Status } from './core/types'
 import { dataset } from './data/dataset'
+import { repairs } from './data/repairs'
+import { dominoPath, goalPath, navigate, pageAt, repairPath, SELF, SELF_GOAL } from './core/navigation'
 
 export const graph = buildGraph(dataset)
 /** A direct link that only AI has suggested so far. */
 export const isProposed = (from: string, to?: string) =>
   dataset.edges.some((e) => e.from === from && e.to === to && e.proposed)
+/** The worked example exists only for some students. */
+export const hasRepair = (studentId: string) => repairs.some((r) => r.studentId === studentId)
 export const skillOf = (id: string) => dataset.skills.find((s) => s.id === id)!
 
 export interface Shift { x: number; y: number }
@@ -45,6 +49,9 @@ interface AppState {
   setLang(lang: Lang): void
   setStudent(id: string): void
   pickGoal(id: string): void
+  /** A clean check of the person at the screen, for the domino. */
+  playDomino(): void
+  restoreRoute(studentId: string, goalId?: string): void
   answer(skillId: string, correct: boolean): void
   checkMore(): void
   clearProgress(): void
@@ -89,7 +96,7 @@ const honest = (statuses: Record<string, Status>, studentId: string) => {
 const realShifts = (moved: AppState['moved'] = {}) =>
   Object.fromEntries(Object.entries(moved).filter(([, by]) => Number.isFinite(by?.x) && Number.isFinite(by?.y)))
 
-export const useApp = create<AppState>()(persist((set) => ({
+export const useApp = create<AppState>()(persist((set, get) => ({
   lang: 'ru',
   studentId: dataset.students[0]?.id ?? '',
   goalId: null,
@@ -101,15 +108,36 @@ export const useApp = create<AppState>()(persist((set) => ({
   setLang: (lang) => set({ lang }),
   setExam: (day) => set((s) => ({ exams: { ...s.exams, [s.studentId]: day } })),
   explain: () => set((s) => ({ explaining: !s.explaining, selected: null })),
-  showReport: (report) => set({ report }),
+  showReport: (report) => {
+    const s = get()
+    if (s.session) navigate(goalPath(s.studentId, s.session.goalId, report))
+    set({ report })
+  },
   move: (id, by) => set((s) => ({ moved: { ...s.moved, [id]: by } })),
   putBack: () => set({ moved: {} }),
-  setStudent: (studentId) => set({ studentId, goalId: null, session: null, ...fresh }),
-  pickGoal: (goalId) => set((s) => begin(goalId, s.studentId, s.passed)),
+  setStudent: (studentId) => {
+    const repair = pageAt(location.pathname).kind === 'repair'
+    set({ studentId, goalId: null, session: null, ...fresh })
+    navigate(repair && hasRepair(studentId) ? repairPath(studentId) : '/')
+  },
+  pickGoal: (goalId) => {
+    const s = get()
+    set(begin(goalId, s.studentId, s.passed))
+    navigate(goalPath(s.studentId, goalId))
+  },
+  playDomino: () => {
+    // Several people may take turns at one screen, so nothing is left from the one before.
+    set((s) => ({ studentId: SELF, passed: { ...s.passed, [SELF]: [] }, ...begin(SELF_GOAL, SELF, {}) }))
+    navigate(dominoPath(SELF, SELF_GOAL))
+  },
+  restoreRoute: (studentId, goalId) => set((s) => {
+    if (goalId) return s.studentId === studentId && s.session?.goalId === goalId ? s : { studentId, ...begin(goalId, studentId, s.passed) }
+    return s.studentId === studentId ? s : { studentId, goalId: null, session: null, ...fresh }
+  }),
   answer: (skillId, correct) =>
     set((s) => (s.session ? { session: answer(graph, s.session, skillId, correct), selected: null } : s)),
   checkMore: () => set((s) => (s.session ? { session: checkMore(s.session), outcome: null, selected: null } : s)),
-  clearProgress: () => set({ goalId: null, session: null, passed: {}, lastPassed: {}, ...fresh }),
+  clearProgress: () => { set({ goalId: null, session: null, passed: {}, lastPassed: {}, ...fresh }); navigate('/') },
   startRepeat: () =>
     set((s) => (s.session ? { repeating: route(graph, s.session).steps[0] ?? null, outcome: null, selected: null, explaining: false } : s)),
   finishRepeat: (skillId, passed) =>
@@ -129,7 +157,7 @@ export const useApp = create<AppState>()(persist((set) => ({
   select: (id) => set((s) => ({ selected: id === s.selected ? null : id })),
   unfold: (id) =>
     set((s) => ({ expanded: s.expanded.includes(id) ? s.expanded.filter((e) => e !== id) : [...s.expanded, id] })),
-  reset: () => set({ goalId: null, session: null, ...fresh }),
+  reset: () => { set({ goalId: null, session: null, ...fresh }); navigate('/') },
 }), {
   name: 'wonk-atlas',
   version: 1,

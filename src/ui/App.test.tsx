@@ -4,12 +4,13 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { currentSkill } from '../core/diagnosis'
 import { dataset } from '../data/dataset'
 import { tr } from '../i18n'
-import { useApp } from '../store'
+import { mapOf } from '../core/map'
+import { graph, useApp } from '../store'
 import { App } from './App'
 
 beforeEach(() => {
   useApp.getState().clearProgress()
-  // Phone layout: the React Flow map needs a real browser and is checked there.
+  // Phone layout. How the map looks and moves is checked in a real browser.
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
   useApp.getState().setLang('ru')
   useApp.getState().setStudent('amir-8b')
@@ -45,7 +46,7 @@ test('Amir goes from a goal to a route that starts with special products', () =>
   expect(steps().at(-1)).toBe('Решение квадратных уравнений')
   expect(document.activeElement?.textContent).toBe('Твой маршрут')
   expect(screen.getByText(/потерялось удвоенное произведение/)).toBeTruthy()
-  expect(screen.getAllByRole('link')[0].getAttribute('href')).toMatch(/^https:\/\/www\.youtube\.com\//)
+  expect(screen.getAllByRole('link', { name: /Смотреть видео/ })[0].getAttribute('href')).toMatch(/^https:\/\/www\.youtube\.com\//)
 })
 test('an assumed topic is asked about, and the student is told why', () => {
   render(<App />)
@@ -106,12 +107,46 @@ test('keyboard focus is never lost', () => {
   render(<App />)
   expect(document.activeElement).toBe(document.body) // first load does not steal focus
   click(/^Решение квадратных уравнений/)
+  button(/^Квадратный корень/).focus()
   click(/^Квадратный корень/)
   expect(document.activeElement?.textContent).toContain('Квадратный корень')
   click('Закрыть')
   expect(document.activeElement).not.toBe(document.body)
   click('Начать заново')
   expect(document.activeElement?.textContent).toBe('Что не получается?')
+})
+test('a phone shows the same map as a laptop', () => {
+  render(<App />)
+  click(/^Решение квадратных уравнений/)
+  const map = document.querySelector<HTMLElement>('.map')!
+  const { ids } = mapOf(graph, dataset.edges, useApp.getState().session!, [])
+  expect(map.querySelectorAll('.node')).toHaveLength(ids.length)
+  expect([...map.querySelectorAll('.floors b')].map((b) => b.textContent)).toEqual(['8', '7', '6', '5'])
+})
+test('a phone opens the map on the whole screen and explains a topic right there', () => {
+  render(<App />)
+  click(/^Решение квадратных уравнений/)
+  const map = document.querySelector<HTMLElement>('.map')!
+  expect(screen.queryByRole('button', { name: 'Двигать карточки' })).toBeNull()
+  click('Открыть карту на весь экран')
+  expect(map.className).toContain('full')
+  expect(button('Двигать карточки').getAttribute('aria-pressed')).toBe('false')
+  click(/^Квадратный корень/)
+  expect(within(map).getByRole('heading', { name: 'Квадратный корень' })).toBeTruthy()
+  expect(screen.getAllByRole('heading', { name: 'Квадратный корень' })).toHaveLength(1)
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(map.className).not.toContain('full')
+  expect(within(map).queryByRole('heading')).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Квадратный корень' })).toBeTruthy()
+})
+test('closing a topic on the whole-screen map returns the focus to its card', () => {
+  render(<App />)
+  click(/^Решение квадратных уравнений/)
+  click('Открыть карту на весь экран')
+  click(/^Квадратный корень/)
+  click('Закрыть')
+  expect(document.activeElement?.closest('.map')).toBeTruthy()
+  expect(document.activeElement?.textContent).toContain('Квадратный корень')
 })
 test('the finished route scrolls into view', () => {
   const focus = vi.spyOn(HTMLElement.prototype, 'focus')
@@ -239,7 +274,7 @@ test('after a step passed today the plan starts tomorrow', () => {
 })
 test('the page for the teacher separates works from answers and can be copied', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
-  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText }, share: undefined }))
+  vi.stubGlobal('navigator', { userAgent: navigator.userAgent, clipboard: { writeText }, share: undefined })
   toRoute()
   click('Показать учителю')
   expect(document.activeElement?.textContent).toContain('Амир')
@@ -274,7 +309,7 @@ const openLink = (message: string) => act(() => {
 })
 test('failed repeats appear in the teacher report and behind its link', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
-  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText }, share: undefined }))
+  vi.stubGlobal('navigator', { userAgent: navigator.userAgent, clipboard: { writeText }, share: undefined })
   toRoute()
   for (let i = 0; i < 2; i++) {
     click('Проверить себя')
@@ -292,7 +327,7 @@ test('failed repeats appear in the teacher report and behind its link', async ()
 
 test('a shared report opens for someone else and leaves their own progress alone', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
-  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText }, share: undefined }))
+  vi.stubGlobal('navigator', { userAgent: navigator.userAgent, clipboard: { writeText }, share: undefined })
   on('2026-12-23')
   toRoute()
   exam('2026-12-30')
@@ -315,7 +350,7 @@ test('a shared report opens for someone else and leaves their own progress alone
   expect(screen.queryByRole('button', { name: 'Назад к маршруту' })).toBeNull()
   expect(screen.queryByRole('combobox')).toBeNull()
   expect(useApp.getState()).toMatchObject({ studentId: 'daniyar-6a', session: null, exams: { 'amir-8b': '2026-12-30' } })
-  expect(screen.getByRole('link', { name: 'Открыть WONK Atlas' }).getAttribute('href')).toBe('#')
+  expect(screen.getByRole('link', { name: 'Открыть WONK Atlas' }).getAttribute('href')).toBe('/')
 })
 test('a damaged report link says so', () => {
   history.replaceState(null, '', '#report=1.amir')

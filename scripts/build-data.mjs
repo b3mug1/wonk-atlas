@@ -1,4 +1,4 @@
-// Cuts the part of the WONK graph the app needs.
+// Cuts the part of the WONK graph the app needs, and packs the whole graph for the domino screen.
 // Usage: node scripts/build-data.mjs <folder with concepts.json and students.json>
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -37,6 +37,9 @@ const inSlice = new Set(slice.map(full))
 const edges = links.filter((l) => inSlice.has(l.source) && inSlice.has(l.target))
   .map((l) => ({ from: short(l.target), to: short(l.source), why_ru: l.why_ru || null, approved: l.status === 'approved' }))
 
+// Goals added for the prototype. None of Aidana's own goals leads to her confirmed gap in the grade 8 identities.
+const extraGoals = { 'aidana-10a': ['g10-trig-equations-basic'] }
+
 const students = read('students.json').map((s) => {
   const all = Object.entries(s.concepts)
   const confirmed = all.filter(([, c]) => c.evidence_count > 0)
@@ -44,11 +47,19 @@ const students = read('students.json').map((s) => {
   const gaps = (list) => list.filter(([, c]) => c.status === 'gap').length
   const kept = (list) => list.filter(([id]) => inSlice.has(id))
   return {
-    id: s.id, name: s.name, grade: s.grade, goals: s.target_concepts.map(short),
+    id: s.id, name: s.name, grade: s.grade, goals: [...s.target_concepts.map(short), ...(extraGoals[s.id] ?? [])],
     statuses: Object.fromEntries(kept(confirmed).map(([id, c]) => [short(id), c.status])),
     assumed: kept(assumed).filter(([, c]) => c.status !== 'mastered').map(([id]) => short(id)),
     confirmedGaps: gaps(confirmed), assumedGaps: gaps(assumed),
   }
 })
 writeFileSync(new URL('../src/data/wonk.json', import.meta.url), JSON.stringify({ skills, edges, students }, null, 1) + '\n')
+// The whole graph: titles and links only. Topics that stand side by side on the screen go one after another.
+const ordered = [...nodes].sort((a, b) => a.grade - b.grade || a.domain.localeCompare(b.domain) || a.strand.localeCompare(b.strand) || a.order - b.order)
+const at = new Map(ordered.map((n, i) => [n.id, i]))
+const rows = (list) => list.map((x) => JSON.stringify(x)).join(',\n')
+const topics = ordered.map((n) => [n.id.replace('concept:', ''), n.grade, n.domain, n.title_ru, n.title_kk])
+const pairs = links.map((l) => [at.get(l.target), at.get(l.source), l.status === 'approved' ? 1 : 0])
+writeFileSync(new URL('../src/data/whole.json', import.meta.url), `{"topics":[\n${rows(topics)}\n],"links":[\n${rows(pairs)}\n]}\n`)
+console.log(`whole graph: ${topics.length} topics, ${pairs.length} links`)
 console.log(`${skills.length} skills, ${edges.length} links, ${students.length} students`)

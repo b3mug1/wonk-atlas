@@ -18,7 +18,10 @@ export function TopicCard({ session, id }: { session: Session; id: string }) {
   const way = drawn.length ? drawn : wayUp(id, session.goalId, dataset.edges)
   const close = () => {
     select(null)
-    document.querySelector<HTMLElement>('.panel h2')?.focus()
+    // On the whole-screen map of a phone the panel is out of reach, so the focus goes back to the card.
+    const card = document.querySelector<HTMLElement>(`.map.full [data-id="${id}"] button`)
+    if (card) card.focus({ preventScroll: true })
+    else document.querySelector<HTMLElement>('.panel h2')?.focus()
   }
   return (
     <section className="topic" aria-live="polite">

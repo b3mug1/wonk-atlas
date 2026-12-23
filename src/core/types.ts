@@ -32,6 +32,8 @@ export interface Student {
   evidence?: Record<string, L10n>
   confirmedGaps?: number
   assumedGaps?: number
+  /** The person at the screen: there are no works, only the answers given here. */
+  self?: boolean
 }
 export interface Dataset {
   skills: Skill[]
