@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { answer, checkMore, completeStep, route, startSession, type Session } from './core/diagnosis'
 import { buildGraph } from './core/graph'
-import type { Lang } from './core/types'
+import type { Lang, Status } from './core/types'
 import { dataset } from './data/dataset'
 
 export const graph = buildGraph(dataset)
@@ -48,6 +48,13 @@ const begin = (goalId: string, studentId: string, passed: AppState['passed']) =>
   goalId,
   session: startSession(graph, goalId, profileOf(studentId, passed)),
 })
+
+/** Only works make a topic mastered. Older versions also saved right answers that way. */
+const honest = (statuses: Record<string, Status>, studentId: string) => {
+  const works = profileOf(studentId, {})
+  return Object.fromEntries(Object.entries(statuses).map(([id, status]) =>
+    [id, status === 'mastered' && works[id] !== 'mastered' ? 'answered' : status])) as Record<string, Status>
+}
 
 export const useApp = create<AppState>()(persist((set) => ({
   lang: 'ru',
@@ -102,7 +109,7 @@ export const useApp = create<AppState>()(persist((set) => ({
       lang: s.lang === 'kk' ? 'kk' : 'ru',
       studentId: student ? s.studentId! : now.studentId,
       passed: s.passed ?? {},
-      ...(fits ? { session: check, goalId: check.goalId } : {}),
+      ...(fits ? { session: { ...check, statuses: honest(check.statuses, s.studentId!) }, goalId: check.goalId } : {}),
     }
   },
 }))

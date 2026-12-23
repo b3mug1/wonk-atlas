@@ -2,6 +2,7 @@ import type { Variant } from '../core/types'
 import { ui } from '../i18n'
 import { skillOf } from '../store'
 import { useFocusOn, useT } from './hooks'
+import { MathText } from './MathText'
 
 interface Props {
   title: string
@@ -26,10 +27,10 @@ export function QuestionPanel({ title, skillId, question, hint, onAnswer, progre
       {progress}
       <div className="card" key={skillId}>
       <p className="muted">{t(ui.checking)}: {t(skillOf(skillId).title)}</p>
-      <h2 ref={heading} tabIndex={-1}>{t(question.text)}</h2>
+      <h2 ref={heading} tabIndex={-1}><MathText>{t(question.text)}</MathText></h2>
       <div className="options">
         {question.options.map((option, i) => (
-          <button key={i} style={{ '--i': i } as React.CSSProperties} onClick={reply(i === question.correct)}>{t(option)}</button>
+          <button key={i} style={{ '--i': i } as React.CSSProperties} onClick={reply(i === question.correct)}><MathText>{t(option)}</MathText></button>
         ))}
         <button className="unsure" onClick={reply(false)}>
           {t(ui.dontKnow)}<small>{t(ui.dontKnowHint)}</small>

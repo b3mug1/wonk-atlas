@@ -93,3 +93,12 @@ test('topics left after the limit can be checked too', () => {
   app().checkMore()
   expect(currentSkill(app().session!)).toBe(left[0])
 })
+test('a check saved before right answers got their own status is not shown as mastered', async () => {
+  app().pickGoal(quad)
+  const asked = currentSkill(app().session!)!
+  const old = { ...app().session!, asked: [asked], statuses: { ...app().session!.statuses, [asked]: 'mastered' } }
+  localStorage.setItem('wonk-atlas', JSON.stringify({ version: 1, state: { lang: 'ru', studentId: 'amir-8b', goalId: quad, session: old, passed: { 'amir-8b': ['g7-special-products'] } } }))
+  await useApp.persist.rehydrate()
+  expect(app().session!.statuses[asked]).toBe('answered')
+  expect(app().session!.statuses['g8-square-roots']).toBe('mastered')
+})
