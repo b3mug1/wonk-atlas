@@ -2,6 +2,7 @@ import type { Display } from '../core/view'
 
 const shapes: Record<Display, React.ReactNode> = {
   goal: <path d="M7 20V4m0 1h10l-2.5 4L17 13H7" />,
+  answered: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   mastered: <><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16.2 9.5" /></>,
   gap: <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.300L19.5 9m0-5v5h-5" />,
   in_progress: <><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></>,

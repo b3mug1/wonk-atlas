@@ -125,7 +125,7 @@ test('the goal is not called reached while topics are left unchecked', () => {
   render(<App />)
   click(/^Решение квадратных уравнений/)
   finishCheck()
-  while (useApp.getState().session!.statuses['g8-solving-quadratic-equations'] !== 'mastered') {
+  while (useApp.getState().session!.statuses['g8-solving-quadratic-equations'] !== 'answered') {
     const step = useApp.getState()
     act(() => { step.startRepeat() })
     act(() => { step.finishRepeat(useApp.getState().repeating!, true) })
@@ -142,4 +142,19 @@ test('the first screen draws the path known from works', () => {
   expect(path.at(-1)).toContain('Решение квадратных уравнений')
   fireEvent.focus(button(/^Квадратный трёхчлен/))
   expect(within(screen.getByRole('list', { name: /^Путь к теме/ })).getAllByRole('listitem').at(-1)!.textContent).toContain('Квадратный трёхчлен')
+})
+test('the route says which links are only suggested by AI', () => {
+  render(<App />)
+  click(/^Решение квадратных уравнений/)
+  finishCheck()
+  const items = within(screen.getByRole('list', { name: 'Твой маршрут' })).getAllByRole('listitem')
+  const step = (title: string) => items.find((li) => within(li).queryByRole('heading', { name: title }))!.textContent
+  expect(step('Формулы сокращённого умножения')).toContain('Связь предложил ИИ')
+  expect(step('Квадратный трёхчлен')).not.toContain('Связь предложил ИИ')
+})
+test('one right answer is shown as a right answer, not as a mastered topic', () => {
+  render(<App />)
+  click(/^Решение квадратных уравнений/)
+  answerRight()
+  expect(screen.getByText('Вычисления с рациональными числами: ответ верный')).toBeTruthy()
 })

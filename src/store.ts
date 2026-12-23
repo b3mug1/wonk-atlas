@@ -6,6 +6,9 @@ import type { Lang } from './core/types'
 import { dataset } from './data/dataset'
 
 export const graph = buildGraph(dataset)
+/** A direct link that only AI has suggested so far. */
+export const isProposed = (from: string, to?: string) =>
+  dataset.edges.some((e) => e.from === from && e.to === to && e.proposed)
 export const skillOf = (id: string) => dataset.skills.find((s) => s.id === id)!
 
 interface AppState {
@@ -38,7 +41,7 @@ interface AppState {
 const fresh = { expanded: [], selected: null, repeating: null, repeats: 0, outcome: null }
 export const profileOf = (studentId: string, passed: AppState['passed']) => ({
   ...dataset.students.find((s) => s.id === studentId)!.statuses,
-  ...Object.fromEntries((passed[studentId] ?? []).map((id) => [id, 'mastered' as const])),
+  ...Object.fromEntries((passed[studentId] ?? []).map((id) => [id, 'answered' as const])),
 })
 const begin = (goalId: string, studentId: string, passed: AppState['passed']) => ({
   ...fresh,

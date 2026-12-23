@@ -22,6 +22,7 @@ export const dataset: Dataset = {
   })),
   edges: wonk.edges.map((e) => ({
     from: e.from, to: e.to, why: e.why_ru ? { ru: e.why_ru, kk: whyKk[e.why_ru] ?? '' } : null,
+    proposed: !e.approved,
   })),
   questions: wonk.skills.flatMap(({ id }, i) => {
     const pair = questions[id]

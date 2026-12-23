@@ -23,7 +23,7 @@ export function TopicCard({ session, id }: { session: Session; id: string }) {
       {!!skillOf(id).dependents && <p>{t(ui.dependents)}: {skillOf(id).dependents}</p>}
       <ul>
         {dataset.edges.filter((e) => e.from === id).map((e) => (
-          <li key={e.to}><span className="muted">{t(ui.neededFor)} «{t(skillOf(e.to).title)}».</span>{e.why && ` ${t(e.why)}.`}</li>
+          <li key={e.to}><span className="muted">{t(ui.neededFor)} «{t(skillOf(e.to).title)}».</span>{e.why && ` ${t(e.why)}.`}{e.proposed && <span className="ai">{t(ui.proposed)}</span>}</li>
         ))}
       </ul>
     </section>

@@ -1,7 +1,7 @@
 import { nextStep, route, type Session } from '../core/diagnosis'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
-import { graph, skillOf, useApp } from '../store'
+import { graph, isProposed, skillOf, useApp } from '../store'
 import { useFocusOn, useT } from './hooks'
 
 function VideoLink({ skillId }: { skillId: string }) {
@@ -59,6 +59,7 @@ export function RoutePanel({ session }: { session: Session }) {
                 <p className="muted">
                   {grade} {t(ui.grade)}. {next ? `${t(ui.neededFor)} «${t(skillOf(next).title)}»` : t(ui.goal)}
                 </p>
+                {isProposed(id, next) && <p className="ai">{t(ui.proposed)}</p>}
                 {evidence[id] && <p className="note"><strong>{t(ui.fromWork)}:</strong> {t(evidence[id])}</p>}
                 {i === 0 && <>
                   <p>{t(material)}</p>

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Session } from '../core/diagnosis'
 import { displayStatus } from '../core/view'
 import { ui } from '../i18n'
-import { graph, skillOf, useApp } from '../store'
+import { graph, isProposed, skillOf, useApp } from '../store'
 import { useT } from './hooks'
 import { StatusIcon } from './StatusIcon'
 
@@ -30,7 +30,7 @@ export function LensView({ session }: { session: Session }) {
             <li key={n}>
               <button onClick={() => select(n === session.goalId ? null : n)}>
                 <StatusIcon status={s} />
-                <span>{t(skillOf(n).title)}<small>{t(ui[s])}</small></span>
+                <span>{t(skillOf(n).title)}<small>{t(ui[s])}{(isProposed(n, id) || isProposed(id, n)) && `. ${t(ui.proposed)}`}</small></span>
               </button>
             </li>
           )

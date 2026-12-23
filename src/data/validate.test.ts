@@ -78,3 +78,9 @@ test('a gap confirmed by works never disappears behind a topic that was not chec
   expect(r.steps[0]).toBe('g5-fraction-multiplication-division')
   expect(visibleIds(graph, s, [])).toEqual(expect.arrayContaining([...r.steps, ...r.via]))
 })
+test('links suggested by AI keep their mark', () => {
+  expect(dataset.edges.filter((e) => e.proposed)).toHaveLength(64)
+  const link = (from: string, to: string) => dataset.edges.find((e) => e.from === from && e.to === to)
+  expect(link('g7-special-products', 'g7-factorization')?.proposed).toBe(true)
+  expect(link('g7-special-products', 'g8-quadratic-trinomials')?.proposed).toBe(false)
+})

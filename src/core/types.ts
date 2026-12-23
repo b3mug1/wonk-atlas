@@ -1,7 +1,8 @@
 export type Lang = 'ru' | 'kk'
 export type L10n = { ru: string; kk: string }
-/** `unknown` means nobody checked, which is not the same as "does not know". */
-export type Status = 'mastered' | 'in_progress' | 'needs_review' | 'gap' | 'unknown'
+/** `mastered` is confirmed by the student's works, `answered` only by a right answer here.
+ *  `unknown` means nobody checked, which is not the same as "does not know". */
+export type Status = 'mastered' | 'answered' | 'in_progress' | 'needs_review' | 'gap' | 'unknown'
 
 export interface Video { title: string; url: string; lang: Lang }
 export interface Skill {
@@ -14,7 +15,7 @@ export interface Skill {
   video?: { ru?: Video; kk?: Video }
 }
 /** `from` is needed to understand `to`. */
-export interface Edge { from: string; to: string; why: L10n | null }
+export interface Edge { from: string; to: string; why: L10n | null; /** Suggested by AI, not confirmed by experts. */ proposed?: boolean }
 export interface Variant { text: L10n; options: L10n[]; correct: number }
 /** `again` is asked after the student has revised the topic. */
 export interface Question extends Variant { skillId: string; again?: Variant }

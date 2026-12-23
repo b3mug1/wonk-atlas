@@ -18,8 +18,10 @@ export interface Route {
 }
 
 export const statusOf = (s: Session, id: string): Status => s.statuses[id] ?? 'unknown'
+/** Nothing to do here for now. */
+export const isDone = (status: Status) => status === 'mastered' || status === 'answered'
 /** Known to need work, whatever the reason. */
-const needsWork = (status: Status) => status !== 'mastered' && status !== 'unknown'
+const needsWork = (status: Status) => !isDone(status) && status !== 'unknown'
 
 /** Unknown skills to ask about, looking through the ones already known to need practice. */
 function toAsk(g: Graph, ids: string[], statuses: Record<string, Status>, seen = new Set<string>()): string[] {
@@ -27,7 +29,7 @@ function toAsk(g: Graph, ids: string[], statuses: Record<string, Status>, seen =
     if (seen.has(id)) return []
     seen.add(id)
     const status = statuses[id] ?? 'unknown'
-    if (status === 'mastered') return []
+    if (isDone(status)) return []
     return needsWork(status) ? toAsk(g, g.prereqs(id), statuses, seen) : [id]
   })
 }
@@ -42,7 +44,7 @@ export function currentSkill(s: Session): string | null {
 
 export function answer(g: Graph, s: Session, skillId: string, correct: boolean): Session {
   if (skillId !== currentSkill(s)) return s
-  const statuses: Record<string, Status> = { ...s.statuses, [skillId]: correct ? 'mastered' : 'gap' }
+  const statuses: Record<string, Status> = { ...s.statuses, [skillId]: correct ? 'answered' : 'gap' }
   const rest = s.queue.slice(1)
   const deeper = correct ? [] : toAsk(g, g.prereqs(skillId), statuses)
   return { ...s, statuses, asked: [...s.asked, skillId], queue: [...new Set([...deeper, ...rest])] }
@@ -61,7 +63,7 @@ export function route(g: Graph, s: Session, through = true): Route {
       if (!seen.has(p) && (needsWork(statusOf(s, p)) || (through && statusOf(s, p) === 'unknown'))) visit(p)
     }
     const status = statusOf(s, id)
-    if (needsWork(status) || (id === s.goalId && status !== 'mastered')) steps.push(id)
+    if (needsWork(status) || (id === s.goalId && !isDone(status))) steps.push(id)
     else if (id !== s.goalId && steps.length > before) via.push(id)
   }
   visit(s.goalId)
@@ -88,5 +90,5 @@ export function nextStep(g: Graph, steps: string[], id: string): string | undefi
 /** The result of a repeat question. Only the first step of the route can be passed. */
 export function completeStep(g: Graph, s: Session, skillId: string, correct: boolean): Session {
   if (!correct || route(g, s).steps[0] !== skillId) return s
-  return { ...s, statuses: { ...s.statuses, [skillId]: 'mastered' } }
+  return { ...s, statuses: { ...s.statuses, [skillId]: 'answered' } }
 }

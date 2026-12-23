@@ -12,18 +12,19 @@ import { graph, useApp } from '../store'
 import { useT } from './hooks'
 import { SkillNode, type SkillNodeType } from './SkillNode'
 
-type PathEdgeType = Edge<{ order: number; total: number }, 'path'>
+type PathEdgeType = Edge<{ proposed: boolean; onRoute?: { order: number; total: number } }, 'path'>
 
 function PathEdge(p: EdgeProps<PathEdgeType>) {
   const [path] = getBezierPath(p)
-  if (!p.data) return <BaseEdge path={path} className="edge" />
-  const part = 600 / p.data.total
-  const delay = p.data.order * part
+  const { proposed, onRoute } = p.data!
+  if (!onRoute) return <BaseEdge path={path} className={proposed ? 'edge proposed' : 'edge'} />
+  const part = 600 / onRoute.total
+  const delay = onRoute.order * part
   return (
     <>
-      <BaseEdge path={path} className="edge on-route" pathLength={1}
+      <BaseEdge path={path} className={proposed ? 'edge on-route proposed' : 'edge on-route'} pathLength={proposed ? undefined : 1}
         style={{ animationDuration: `${part}ms`, animationDelay: `${delay}ms` }} />
-      <path d={path} className="route-light" pathLength={1} style={{ animationDelay: `${700 + p.data.order * 260}ms` }} />
+      <path d={path} className="route-light" pathLength={1} style={{ animationDelay: `${700 + onRoute.order * 260}ms` }} />
     </>
   )
 }
@@ -59,7 +60,7 @@ function Flow({ session }: { session: Session }) {
         return {
           id: `${e.from}-${e.to}`, source: e.from, target: e.to, type: 'path',
           zIndex: onRoute ? 1 : 0,
-          data: onRoute ? { order: levels.length - 1 - levels.indexOf(place[e.from].y), total: levels.length - 1 } : undefined,
+          data: { proposed: !!e.proposed, onRoute: onRoute ? { order: levels.length - 1 - levels.indexOf(place[e.from].y), total: levels.length - 1 } : undefined },
         }
       })
     return { nodes, edges }
@@ -88,7 +89,10 @@ export function PathMap({ session }: { session: Session }) {
   return (
     <div className="map">
       <ReactFlowProvider><Flow session={session} /></ReactFlowProvider>
-      {hidden > 0 && <p className="map-full" role="status">{t(ui.mapFull)} {hidden}</p>}
+      <div className="map-notes">
+        {hidden > 0 && <p role="status">{t(ui.mapFull)} {hidden}</p>}
+        <p><svg width="32" height="4" aria-hidden="true"><path d="M2 2h28" /></svg>{t(ui.proposedLegend)}</p>
+      </div>
     </div>
   )
 }

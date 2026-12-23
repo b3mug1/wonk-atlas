@@ -1,4 +1,4 @@
-import { currentSkill, route, statusOf, type Session } from './diagnosis'
+import { currentSkill, isDone, route, statusOf, type Session } from './diagnosis'
 import type { Graph } from './graph'
 import type { Status } from './types'
 
@@ -27,7 +27,7 @@ function openChain(g: Graph, s: Session): Set<string> {
   const visit = (id: string) => {
     if (chain.has(id)) return
     chain.add(id)
-    if (id === s.goalId || statusOf(s, id) !== 'mastered') g.prereqs(id).forEach(visit)
+    if (id === s.goalId || !isDone(statusOf(s, id))) g.prereqs(id).forEach(visit)
   }
   visit(s.goalId)
   return chain

@@ -71,7 +71,7 @@ test('a passed step survives another goal and a reload, until progress is cleare
   app().startRepeat()
   app().finishRepeat('g7-special-products', true)
   app().pickGoal('g8-quadratic-trinomials')
-  expect(app().session!.statuses['g7-special-products']).toBe('mastered')
+  expect(app().session!.statuses['g7-special-products']).toBe('answered')
   const saved = app().session
   useApp.setState({ session: null, goalId: null, passed: {} }, false)
   localStorage.setItem('wonk-atlas', JSON.stringify({ version: 1, state: { lang: 'ru', studentId: 'amir-8b', goalId: saved!.goalId, session: saved, passed: { 'amir-8b': ['g7-special-products'] } } }))
