@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { answer, checkMore, completeStep, route, startSession, type Session } from './core/diagnosis'
+import { addDays, planOf, today } from './core/plan'
 import { buildGraph } from './core/graph'
 import type { Lang, Status } from './core/types'
 import { dataset } from './data/dataset'
@@ -25,6 +26,16 @@ interface AppState {
   outcome: { skillId: string; passed: boolean } | null
   /** Topics passed with a repeat question, per student. Kept in this browser. */
   passed: Record<string, string[]>
+  /** The day of the test, per student. */
+  exams: Record<string, string>
+  /** The last day a step was passed, per student: the next step waits until tomorrow. */
+  lastPassed: Record<string, string>
+  /** The way from the first step is explained and highlighted. */
+  explaining: boolean
+  report: boolean
+  setExam(day: string): void
+  explain(): void
+  showReport(show: boolean): void
   setLang(lang: Lang): void
   setStudent(id: string): void
   pickGoal(id: string): void
@@ -40,7 +51,7 @@ interface AppState {
   reset(): void
 }
 
-const fresh = { expanded: [], selected: null, repeating: null, repeats: 0, outcome: null }
+const fresh = { expanded: [], selected: null, repeating: null, repeats: 0, outcome: null, explaining: false, report: false }
 export const profileOf = (studentId: string, passed: AppState['passed']) => ({
   ...dataset.students.find((s) => s.id === studentId)!.statuses,
   ...Object.fromEntries((passed[studentId] ?? []).map((id) => [id, 'answered' as const])),
@@ -50,6 +61,14 @@ const begin = (goalId: string, studentId: string, passed: AppState['passed']) =>
   goalId,
   session: startSession(graph, goalId, profileOf(studentId, passed)),
 })
+
+/** The day-by-day plan, once the student has named the day of the test. */
+export function planFor(s: Pick<AppState, 'studentId' | 'exams' | 'lastPassed'>, steps: string[]) {
+  const exam = s.exams[s.studentId]
+  if (!exam || steps.length === 0) return null
+  const now = today()
+  return planOf(steps, s.lastPassed[s.studentId] === now ? addDays(now, 1) : now, exam)
+}
 
 /** Only works make a topic mastered. Older versions also saved right answers that way. */
 const honest = (statuses: Record<string, Status>, studentId: string) => {
@@ -64,16 +83,21 @@ export const useApp = create<AppState>()(persist((set) => ({
   goalId: null,
   session: null,
   passed: {},
+  exams: {},
+  lastPassed: {},
   ...fresh,
   setLang: (lang) => set({ lang }),
+  setExam: (day) => set((s) => ({ exams: { ...s.exams, [s.studentId]: day } })),
+  explain: () => set((s) => ({ explaining: !s.explaining, selected: null })),
+  showReport: (report) => set({ report }),
   setStudent: (studentId) => set({ studentId, goalId: null, session: null, ...fresh }),
   pickGoal: (goalId) => set((s) => begin(goalId, s.studentId, s.passed)),
   answer: (skillId, correct) =>
     set((s) => (s.session ? { session: answer(graph, s.session, skillId, correct), selected: null } : s)),
   checkMore: () => set((s) => (s.session ? { session: checkMore(s.session), outcome: null, selected: null } : s)),
-  clearProgress: () => set({ goalId: null, session: null, passed: {}, ...fresh }),
+  clearProgress: () => set({ goalId: null, session: null, passed: {}, lastPassed: {}, ...fresh }),
   startRepeat: () =>
-    set((s) => (s.session ? { repeating: route(graph, s.session).steps[0] ?? null, outcome: null, selected: null } : s)),
+    set((s) => (s.session ? { repeating: route(graph, s.session).steps[0] ?? null, outcome: null, selected: null, explaining: false } : s)),
   finishRepeat: (skillId, passed) =>
     set((s) => {
       if (!s.session || s.repeating !== skillId) return s
@@ -82,6 +106,7 @@ export const useApp = create<AppState>()(persist((set) => ({
         repeating: null,
         repeats: passed ? 0 : s.repeats + 1,
         outcome: { skillId, passed },
+        lastPassed: passed ? { ...s.lastPassed, [s.studentId]: today() } : s.lastPassed,
         passed: passed
           ? { ...s.passed, [s.studentId]: [...new Set([...(s.passed[s.studentId] ?? []), skillId])] }
           : s.passed,
@@ -94,7 +119,7 @@ export const useApp = create<AppState>()(persist((set) => ({
 }), {
   name: 'wonk-atlas',
   version: 1,
-  partialize: ({ lang, studentId, goalId, session, passed }) => ({ lang, studentId, goalId, session, passed }),
+  partialize: ({ lang, studentId, goalId, session, passed, exams, lastPassed }) => ({ lang, studentId, goalId, session, passed, exams, lastPassed }),
   // Topics can change between releases: a saved check that no longer fits is dropped.
   merge: (saved, now) => {
     const s = saved as Partial<AppState> | undefined
@@ -108,6 +133,8 @@ export const useApp = create<AppState>()(persist((set) => ({
       lang: s.lang === 'kk' ? 'kk' : 'ru',
       studentId: student ? s.studentId! : now.studentId,
       passed: s.passed ?? {},
+      exams: s.exams ?? {},
+      lastPassed: s.lastPassed ?? {},
       ...(fits ? { session: { ...check, statuses: honest(check.statuses, s.studentId!) }, goalId: check.goalId } : {}),
     }
   },

@@ -1,9 +1,11 @@
-import { closerTopics } from '../core/map'
+import { closerTopics, mapOf, wayOnMap } from '../core/map'
 import { nextStep, route, type Session } from '../core/diagnosis'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
-import { graph, isProposed, skillOf, useApp } from '../store'
-import { useFocusOn, useT } from './hooks'
+import { graph, isProposed, planFor, skillOf, useApp } from '../store'
+import { useDay, useFocusOn, useT } from './hooks'
+import { PlanBox } from './PlanBox'
+import { WayList } from './WayList'
 
 function VideoLink({ skillId }: { skillId: string }) {
   const t = useT()
@@ -29,8 +31,11 @@ const Sparks = () => (
 export function RoutePanel({ session }: { session: Session }) {
   const t = useT()
   const heading = useFocusOn(session.goalId)
-  const { selected, studentId, outcome, startRepeat, checkMore } = useApp()
+  const day = useDay()
+  const app = useApp()
+  const { selected, studentId, outcome, startRepeat, checkMore, explaining, explain, expanded, showReport } = app
   const { steps, unverified, noGaps } = route(graph, session)
+  const plan = planFor(app, steps)
   const reached = steps.length === 0 && unverified.length === 0
   const closer = outcome?.passed ? closerTopics(graph, session, outcome.skillId) : []
   const evidence = dataset.students.find((s) => s.id === studentId)?.evidence ?? {}
@@ -52,6 +57,7 @@ export function RoutePanel({ session }: { session: Session }) {
       {steps.length > 1 && <p className="lead">{t(ui.whatNext)}</p>}
       {noGaps && !outcome && <p className="lead">{t(ui.noGaps)}</p>}
       {session.asked.length > 0 && <p className="muted">{t(ui.byShortCheck)}</p>}
+      {steps.length > 0 && <PlanBox plan={plan} total={steps.length} />}
       <ol className="steps" aria-label={t(ui.routeTitle)}>
         {steps.map((id, i) => {
           const next = nextStep(graph, steps, id)
@@ -62,6 +68,7 @@ export function RoutePanel({ session }: { session: Session }) {
               <div>
                 {i === 0 && <p className="start">{t(ui.startHere)}</p>}
                 <h3>{t(title)}</h3>
+                {plan && plan.days > 0 && <p className={plan.dates[id] ? 'day' : 'day late'}>{plan.dates[id] ? day(plan.dates[id]) : t(ui.late)}</p>}
                 <p className="muted">
                   {grade} {t(ui.grade)}. {next ? `${t(ui.neededFor)} «${t(skillOf(next).title)}»` : t(ui.goal)}
                 </p>
@@ -72,6 +79,10 @@ export function RoutePanel({ session }: { session: Session }) {
                   {!!dependents && <p className="muted">{t(ui.dependents)}: {dependents}</p>}
                 </>}
                 <VideoLink skillId={id} />
+                {i === 0 && steps.length > 1 && <>
+                  <button className="ghost why" aria-expanded={explaining} onClick={explain}>{t(ui.whyFirst)}</button>
+                  {explaining && <WayList way={wayOnMap(mapOf(graph, dataset.edges, session, expanded), id, session.goalId)} />}
+                </>}
                 {i === 0 && <button className="primary" onClick={startRepeat}>{t(ui.checkMyself)}</button>}
               </div>
             </li>
@@ -86,6 +97,7 @@ export function RoutePanel({ session }: { session: Session }) {
         </ul>
         <button onClick={checkMore}>{t(ui.checkMore)}</button>
       </>}
+      <button onClick={() => showReport(true)}>{t(ui.showTeacher)}</button>
     </section>
   )
 }

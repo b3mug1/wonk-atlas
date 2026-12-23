@@ -29,6 +29,13 @@ export function wayUp(from: string, goal: string, links: Edge[]): string[] {
   return []
 }
 
+/** The way to highlight: along the route when there is one, otherwise any drawn way. */
+export function wayOnMap({ links, onWay }: Pick<ReturnType<typeof mapOf>, 'links' | 'onWay'>, from: string, goal: string): string[] {
+  const route = links.filter((l) => onWay.includes(l.to) && (l.from === from || onWay.includes(l.from)))
+  const way = wayUp(from, goal, route)
+  return way.length ? way : wayUp(from, goal, links)
+}
+
 /** Steps still ahead that rely directly on the topic just passed. */
 export const closerTopics = (g: Graph, s: Session, passed: string) =>
   route(g, s).steps.filter((id) => g.prereqs(id).includes(passed) && !isDone(statusOf(s, id)))

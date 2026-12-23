@@ -4,7 +4,7 @@ import {
 } from '@xyflow/react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Session } from '../core/diagnosis'
-import { closerTopics, mapOf, wayUp } from '../core/map'
+import { closerTopics, mapOf, wayOnMap } from '../core/map'
 import { displayStatus, hiddenCount, NODE } from '../core/view'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
@@ -34,15 +34,15 @@ const FIT = { padding: { top: '24px', right: '64px', bottom: '52px', left: '24px
 
 function Flow({ session }: { session: Session }) {
   const t = useT()
-  const { expanded, selected, outcome } = useApp()
+  const { expanded, selected, outcome, explaining } = useApp()
   const [pointed, setPointed] = useState<string | null>(null)
   const { fitView } = useReactFlow()
   const map = useMemo(() => mapOf(graph, dataset.edges, session, expanded), [session, expanded])
 
   const { nodes, edges } = useMemo(() => {
     const { ids, asking, steps, onWay, folded, links, place } = map
-    const shown = [pointed, selected].find((id) => id && ids.includes(id))
-    const way = shown ? wayUp(shown, session.goalId, links) : []
+    const shown = [pointed, selected, explaining ? steps[0] : null].find((id) => id && ids.includes(id))
+    const way = shown ? wayOnMap(map, shown, session.goalId) : []
     const closer = outcome?.passed ? closerTopics(graph, session, outcome.skillId) : []
     const levels = [...new Set(ids.map((id) => place[id].y))].sort((a, b) => a - b)
     const nodes: SkillNodeType[] = ids.map((id) => ({
@@ -72,7 +72,7 @@ function Flow({ session }: { session: Session }) {
       }
     })
     return { nodes, edges }
-  }, [map, session, pointed, selected, outcome])
+  }, [map, session, pointed, selected, outcome, explaining])
 
   const shown = map.ids.join()
   useEffect(() => {
