@@ -12,6 +12,8 @@ export const isProposed = (from: string, to?: string) =>
   dataset.edges.some((e) => e.from === from && e.to === to && e.proposed)
 export const skillOf = (id: string) => dataset.skills.find((s) => s.id === id)!
 
+export interface Shift { x: number; y: number }
+
 interface AppState {
   lang: Lang
   studentId: string
@@ -33,6 +35,10 @@ interface AppState {
   /** The way from the first step is explained and highlighted. */
   explaining: boolean
   report: boolean
+  /** How far the student has dragged cards from their places on the map. */
+  moved: Record<string, Shift>
+  move(id: string, by: Shift): void
+  putBack(): void
   setExam(day: string): void
   explain(): void
   showReport(show: boolean): void
@@ -51,7 +57,7 @@ interface AppState {
   reset(): void
 }
 
-const fresh = { expanded: [], selected: null, repeating: null, repeats: 0, outcome: null, explaining: false, report: false }
+const fresh = { moved: {}, expanded: [], selected: null, repeating: null, repeats: 0, outcome: null, explaining: false, report: false }
 export const profileOf = (studentId: string, passed: AppState['passed']) => ({
   ...dataset.students.find((s) => s.id === studentId)!.statuses,
   ...Object.fromEntries((passed[studentId] ?? []).map((id) => [id, 'answered' as const])),
@@ -77,6 +83,9 @@ const honest = (statuses: Record<string, Status>, studentId: string) => {
     [id, status === 'mastered' && works[id] !== 'mastered' ? 'answered' : status])) as Record<string, Status>
 }
 
+const realShifts = (moved: AppState['moved'] = {}) =>
+  Object.fromEntries(Object.entries(moved).filter(([, by]) => Number.isFinite(by?.x) && Number.isFinite(by?.y)))
+
 export const useApp = create<AppState>()(persist((set) => ({
   lang: 'ru',
   studentId: dataset.students[0]?.id ?? '',
@@ -90,6 +99,8 @@ export const useApp = create<AppState>()(persist((set) => ({
   setExam: (day) => set((s) => ({ exams: { ...s.exams, [s.studentId]: day } })),
   explain: () => set((s) => ({ explaining: !s.explaining, selected: null })),
   showReport: (report) => set({ report }),
+  move: (id, by) => set((s) => ({ moved: { ...s.moved, [id]: by } })),
+  putBack: () => set({ moved: {} }),
   setStudent: (studentId) => set({ studentId, goalId: null, session: null, ...fresh }),
   pickGoal: (goalId) => set((s) => begin(goalId, s.studentId, s.passed)),
   answer: (skillId, correct) =>
@@ -119,7 +130,7 @@ export const useApp = create<AppState>()(persist((set) => ({
 }), {
   name: 'wonk-atlas',
   version: 1,
-  partialize: ({ lang, studentId, goalId, session, passed, exams, lastPassed }) => ({ lang, studentId, goalId, session, passed, exams, lastPassed }),
+  partialize: ({ lang, studentId, goalId, session, passed, exams, lastPassed, moved }) => ({ lang, studentId, goalId, session, passed, exams, lastPassed, moved }),
   // Topics can change between releases: a saved check that no longer fits is dropped.
   merge: (saved, now) => {
     const s = saved as Partial<AppState> | undefined
@@ -135,7 +146,7 @@ export const useApp = create<AppState>()(persist((set) => ({
       passed: s.passed ?? {},
       exams: s.exams ?? {},
       lastPassed: s.lastPassed ?? {},
-      ...(fits ? { session: { ...check, statuses: honest(check.statuses, s.studentId!) }, goalId: check.goalId } : {}),
+      ...(fits ? { session: { ...check, statuses: honest(check.statuses, s.studentId!) }, goalId: check.goalId, moved: realShifts(s.moved) } : {}),
     }
   },
 }))

@@ -1,5 +1,5 @@
 import {
-  Background, BaseEdge, Controls, getBezierPath, ReactFlow, ReactFlowProvider, useReactFlow,
+  Background, BaseEdge, ControlButton, Controls, getBezierPath, ReactFlow, ReactFlowProvider, useReactFlow,
   type Edge, type EdgeProps,
 } from '@xyflow/react'
 import { useEffect, useMemo, useState } from 'react'
@@ -8,7 +8,7 @@ import { closerTopics, mapOf, wayOnMap } from '../core/map'
 import { displayStatus, hiddenCount, NODE } from '../core/view'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
-import { graph, useApp } from '../store'
+import { graph, useApp, type Shift } from '../store'
 import { useT } from './hooks'
 import { SkillNode, type SkillNodeType } from './SkillNode'
 
@@ -34,8 +34,10 @@ const FIT = { padding: { top: '24px', right: '64px', bottom: '52px', left: '24px
 
 function Flow({ session }: { session: Session }) {
   const t = useT()
-  const { expanded, selected, outcome, explaining } = useApp()
+  const { expanded, selected, outcome, explaining, moved, move, putBack } = useApp()
   const [pointed, setPointed] = useState<string | null>(null)
+  // While a card is being dragged only the map knows; the store saves it on release.
+  const [dragged, setDragged] = useState<{ id: string; by: Shift } | null>(null)
   const { fitView } = useReactFlow()
   const map = useMemo(() => mapOf(graph, dataset.edges, session, expanded), [session, expanded])
 
@@ -46,7 +48,9 @@ function Flow({ session }: { session: Session }) {
     const closer = outcome?.passed ? closerTopics(graph, session, outcome.skillId) : []
     const levels = [...new Set(ids.map((id) => place[id].y))].sort((a, b) => a - b)
     const nodes: SkillNodeType[] = ids.map((id) => ({
-      id, type: 'skill', position: place[id], ...NODE,
+      id, type: 'skill', zIndex: 2, position: place[id], ...NODE,
+      // Without this the library measures the card again and drops its lines until that is done.
+      measured: NODE,
       data: {
         status: displayStatus(graph, session, id),
         step: steps.includes(id) ? steps.indexOf(id) + 1 : null,
@@ -74,6 +78,14 @@ function Flow({ session }: { session: Session }) {
     return { nodes, edges }
   }, [map, session, pointed, selected, outcome, explaining])
 
+  const placed = useMemo(() => nodes.map((n) => {
+    const by = dragged?.id === n.id ? dragged.by : moved[n.id]
+    return by ? { ...n, zIndex: dragged?.id === n.id ? 4 : 3, position: { x: n.position.x + by.x, y: n.position.y + by.y } } : n
+  }), [nodes, moved, dragged])
+
+  const shiftOf = ({ id, position }: SkillNodeType): Shift =>
+    ({ x: position.x - map.place[id].x, y: position.y - map.place[id].y })
+
   const shown = map.ids.join()
   useEffect(() => {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -82,10 +94,15 @@ function Flow({ session }: { session: Session }) {
   }, [shown, fitView])
 
   return (
-    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+    <ReactFlow nodes={placed} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
       aria-label={t(ui.map)} forceColorMode="light" fitView fitViewOptions={FIT} minZoom={0.4} maxZoom={1.6}
-      nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
+      nodeDragThreshold={4} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
       elementsSelectable={false}
+      onNodeDrag={(_, node) => setDragged({ id: node.id, by: shiftOf(node) })}
+      onNodeDragStop={(_, node) => {
+        move(node.id, shiftOf(node))
+        setDragged(null)
+      }}
       onNodeMouseEnter={(_, node) => setPointed(node.id)} onNodeMouseLeave={() => setPointed(null)}
       ariaLabelConfig={{
         'controls.ariaLabel': t(ui.zoom),
@@ -94,7 +111,13 @@ function Flow({ session }: { session: Session }) {
         'controls.fitView.ariaLabel': t(ui.wholeWay),
       }}>
       <Background gap={28} size={2} color="rgb(255 255 255 / 14%)" />
-      <Controls position="top-right" showInteractive={false} fitViewOptions={{ ...FIT, duration: 300 }} />
+      <Controls position="top-right" showInteractive={false} fitViewOptions={{ ...FIT, duration: 300 }}>
+        {Object.keys(moved).length > 0 && (
+          <ControlButton onClick={putBack} aria-label={t(ui.putBack)} title={t(ui.putBack)}>
+            <svg viewBox="0 0 24 24" className="put-back" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
+          </ControlButton>
+        )}
+      </Controls>
     </ReactFlow>
   )
 }
@@ -108,6 +131,7 @@ export function PathMap({ session }: { session: Session }) {
       <div className="map-notes">
         {hidden > 0 && <p role="status">{t(ui.mapFull)} {hidden}</p>}
         <p><svg width="32" height="4" aria-hidden="true"><path d="M2 2h28" /></svg>{t(ui.proposedLegend)}</p>
+        <p>{t(ui.canMove)}</p>
       </div>
     </div>
   )

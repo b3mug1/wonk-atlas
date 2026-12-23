@@ -152,6 +152,9 @@ h1:focus, h2:focus, .lens-center:focus { outline: none; }
 .node small { font-size: 13px; line-height: 1.3; color: var(--status); }
 .node .icon { animation: pop .5s var(--spring); }
 .node:hover { transform: translateY(-3px); border-color: var(--light); }
+.map .node { cursor: grab; }
+.map .react-flow__node.dragging .node { cursor: grabbing; transform: scale(1.04); border-color: var(--light); box-shadow: 0 14px 30px rgb(0 0 0 / 35%); }
+.map .react-flow__controls-button .put-back { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; max-width: 18px; max-height: 18px; width: 18px; height: 18px; }
 .node:focus-visible { outline-color: #fff; }
 .node.is-mastered, .node.is-answered, .node.is-check, .node.is-notYet { --status: #e0e0ff; background: #37309f; color: #fff; box-shadow: none; border-color: #5a53c8; }
 .node.is-mastered .icon, .node.is-answered .icon { color: #86efac; }

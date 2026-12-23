@@ -34,7 +34,7 @@ export function SkillNode({ id, data }: NodeProps<SkillNodeType>) {
         {step && <b className="num">{step}</b>}
       </button>
       {(folded > 0 || isOpen) && (
-        <button className={dim ? 'more nopan dim' : 'more nopan'} aria-expanded={isOpen} onClick={() => unfold(id)}
+        <button className={dim ? 'more nopan nodrag dim' : 'more nopan nodrag'} aria-expanded={isOpen} onClick={() => unfold(id)}
           aria-label={`${t(ui.folded)}: ${folded}. ${t(skillOf(id).title)}`}>
           {isOpen ? '−' : `+${folded}`}
         </button>
