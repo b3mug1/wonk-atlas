@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { chainTo, waveFrom, type Whole } from '../core/domino'
-import { between, fanOut, frameAll, project, REACH, SIDES, type Camera } from '../core/fan'
+import { between, fanOut, frameAll, moveApart, project, REACH, SIDES, type Camera } from '../core/fan'
 import { subjects, topicsCount, tr, ui } from '../i18n'
 import { useApp } from '../store'
 import { createScene, STRIDE, type Scene } from './dominoScene'
@@ -30,6 +30,18 @@ const drop = (p: number) => {
 }
 /** The same small number for the same tile. */
 const spread = (i: number) => (i * 7919 % 97) / 97
+
+/** The width of the name of a subject with its dot and number, as styles.css draws it. */
+function widthOf(name: string, n: number, phone: boolean) {
+  const size = phone ? 11 : 14
+  const pen = document.createElement('canvas').getContext('2d')
+  if (!pen) return size * 8
+  const long = (text: string, weight: number) => {
+    pen.font = `${weight} ${size}px "Onest Variable", "Segoe UI", sans-serif`
+    return pen.measureText(text).width
+  }
+  return (phone ? 16 : 22) + long(name, 600) + long(String(n), 900)
+}
 
 interface Props {
   whole: Whole
@@ -237,18 +249,16 @@ export function DominoStage({ whole, asking, answered, root, run }: Props) {
       const name = phone ? subjects[subject].short : subjects[subject].name
       return [{ subject, name: t(name), n: own.length, x: project(camera, (last + 2) * Math.sin(turn), 0, -(last + 2) * Math.cos(turn)).x, y: 0 }]
     })
-    // Names that stand too close are moved apart.
-    const wide = names.map((n) => (n.name.length + String(n.n).length + 3) * (phone ? 6.1 : 8.4))
-    for (let i = 1; i < names.length; i++) names[i].x = Math.max(names[i].x, names[i - 1].x + (wide[i - 1] + wide[i]) / 2)
-    for (let i = names.length - 1; i >= 0; i--) {
-      const most = i === names.length - 1 ? width - wide[i] / 2 - (phone ? 2 : 10) : names[i + 1].x - (wide[i + 1] + wide[i]) / 2
-      names[i].x = Math.min(names[i].x, most)
-    }
+    const wide = names.map((n) => widthOf(n.name, n.n, phone))
+    const { at, gap } = moveApart(names.map((n) => n.x), wide, phone ? 4 : 10, width - (phone ? 4 : 10))
+    names.forEach((n, i) => { n.x = at[i] })
     // Every name floats just above the tiles under it.
     const rim = Array.from({ length: 41 }, (_, i) => (i / 20 - 1) * (edge + 0.04)).map((turn) => project(camera, (last + 2.1) * Math.sin(turn), 0.3, -(last + 2.1) * Math.cos(turn)))
     names.forEach((n, i) => {
       const under = rim.filter((p) => Math.abs(p.x - n.x) < wide[i] / 2 + 12)
       n.y = Math.min(...(under.length ? under : rim).map((p) => p.y)) - 8
+      // On the narrowest phones there is no room for a clear gap: every second name goes one line up.
+      if (gap < 8 && i % 2) n.y -= 14
     })
     return { grades, names }
   })()

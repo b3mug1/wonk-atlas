@@ -106,3 +106,12 @@ export function frameAll(spots: { x: number; z: number }[], box: { left: number;
   const largest = Math.max(...views.map((v) => v.scale))
   return views.findLast((v) => v.scale >= largest * 0.94)!
 }
+
+/** Moves names apart so that they do not touch: they keep their order and stay between the edges. `gap` is what is left between them. */
+export function moveApart(at: number[], wide: number[], from: number, to: number): { at: number[]; gap: number } {
+  const gap = Math.min(12, (to - from - wide.reduce((a, b) => a + b, 0)) / Math.max(1, wide.length - 1))
+  const moved = [...at]
+  for (let i = 0; i < at.length; i++) moved[i] = Math.max(moved[i], i ? moved[i - 1] + (wide[i - 1] + wide[i]) / 2 + gap : from + wide[0] / 2)
+  for (let i = at.length - 1; i >= 0; i--) moved[i] = Math.min(moved[i], i < at.length - 1 ? moved[i + 1] - (wide[i + 1] + wide[i]) / 2 - gap : to - wide[i] / 2)
+  return { at: moved, gap }
+}

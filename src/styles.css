@@ -363,7 +363,7 @@ h1:focus, h2:focus { outline: none; }
   .night-subject { font-size: 11px; gap: 4px; }
   .night-subject i { width: 8px; height: 8px; }
   .night-count { left: 0; right: 0; top: 10px; bottom: auto; text-align: center; font-size: 14px; }
-  .night-count b { display: inline; margin-right: 4px; font-size: 34px; }
+  .night-count b { display: inline; margin-right: 4px; font-size: clamp(26px, 8.7vw, 34px); }
   .night-count.idle { left: 16px; right: auto; top: auto; bottom: 28px; font-size: 12px; }
   .domino-entry { min-height: 0; padding: 20px 20px 0; border-radius: 22px; background: #1e1660; }
   .domino-entry > div { width: auto; }
