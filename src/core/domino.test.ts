@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dataset } from '../data/dataset'
+import { dataset, startGoals } from '../data/dataset'
 import { loadWhole } from '../data/wholeGraph'
 import { algebra } from '../test/algebra'
 import { answer, currentSkill, route, startSession } from './diagnosis'
@@ -26,7 +26,7 @@ test('the wave counts the same topics as the number shown on the route', async (
   const whole = await loadWhole()
   expect([whole.topics.length, whole.links.length]).toEqual([1381, 3138])
   for (const s of dataset.skills) {
-    const root = whole.topics.findIndex((t) => t.id === `math/${s.id}`)
+    const root = whole.topics.findIndex((t) => t.id === `${s.subject ?? 'math'}/${s.id}`)
     expect(waveFrom(whole, root).order.length - 1, s.id).toBe(s.dependents)
   }
 })
@@ -50,11 +50,10 @@ test('the check that starts from the home page always ends in a big wave, whatev
   const real = buildGraph(dataset)
   const me = dataset.students.find((s) => s.self)!
   const size = (id: string) => dataset.skills.find((s) => s.id === id)!.dependents!
-  const goal = SELF_GOAL
-  expect(me.goals).toContain(goal)
-  for (let n = 0; n < 32; n++) {
+  expect(startGoals[0]).toBe(SELF_GOAL)
+  for (const goal of startGoals) for (let n = 0; n < 32; n++) {
     let s = startSession(real, goal, me.statuses)
     for (let i = 0; currentSkill(s); i++) s = answer(real, s, currentSkill(s)!, Boolean(n >> i & 1))
-    expect(size(firstTile(real, s, size).id), `${n}`).toBeGreaterThan(75)
+    expect(size(firstTile(real, s, size).id), `${goal} ${n}`).toBeGreaterThan(75)
   }
 })

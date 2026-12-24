@@ -4,6 +4,7 @@ export const SELF_GOAL = 'g8-solving-quadratic-equations'
 
 export type Page =
   | { kind: 'home' | 'missing' }
+  | { kind: 'start'; studentId: string }
   | { kind: 'repair'; studentId: string }
   | { kind: 'learn' | 'report' | 'domino'; studentId: string; goalId: string }
 
@@ -11,6 +12,8 @@ export const repairPath = (studentId: string) => `/repair/${encodeURIComponent(s
 export const goalPath = (studentId: string, goalId: string, report = false) =>
   `/${report ? 'report' : 'learn'}/${encodeURIComponent(studentId)}/${encodeURIComponent(goalId)}`
 
+/** The choice of a topic for the domino. The short address is for a poster or a QR code. */
+export const DOMINO = '/domino'
 export const dominoPath = (studentId: string, goalId: string) => `/domino/${encodeURIComponent(studentId)}/${encodeURIComponent(goalId)}`
 
 /** The URL selects the screen; saved progress supplies the answers on that screen. */
@@ -19,8 +22,7 @@ export function pageAt(path: string): Page {
   try {
     const parts = path.replace(/\/$/, '').split('/').slice(1).map(decodeURIComponent)
     if (parts[0] === 'repair' && parts.length === 2 && parts[1]) return { kind: 'repair', studentId: parts[1] }
-    // The short address is for a poster or a QR code.
-    if (parts[0] === 'domino' && parts.length === 1) return { kind: 'domino', studentId: SELF, goalId: SELF_GOAL }
+    if (parts[0] === 'domino' && parts.length === 1) return { kind: 'start', studentId: SELF }
     if ((parts[0] === 'learn' || parts[0] === 'report' || parts[0] === 'domino') && parts.length === 3 && parts[1] && parts[2]) {
       return { kind: parts[0], studentId: parts[1], goalId: parts[2] }
     }

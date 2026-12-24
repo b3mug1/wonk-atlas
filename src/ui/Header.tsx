@@ -13,7 +13,7 @@ const languages: [Lang, string][] = [['ru', 'RU'], ['kk', 'ҚАЗ']]
 export function Header({ shared = false, onExitRepair }: { shared?: boolean; onExitRepair?: () => void }) {
   const t = useT()
   const { lang, setLang, reset } = useApp()
-  const own = ['learn', 'report', 'repair', 'domino'].includes(pageAt(location.pathname).kind) && !shared
+  const own = ['learn', 'report', 'repair', 'domino', 'start'].includes(pageAt(location.pathname).kind) && !shared
   return (
     <header className="header">
       <a className="brand brand-home" href="/" aria-label={t(ui.home)} onClick={(e) => {

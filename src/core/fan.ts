@@ -92,6 +92,8 @@ export function frameAll(spots: { x: number; z: number }[], box: { left: number;
   const xs = spots.map((s) => s.x), zs = spots.map((s) => s.z)
   const x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2
   const far = 6 + 1.7 * Math.max(...xs.map((v) => Math.abs(v - x)), ...zs.map((v) => Math.abs(v - z)))
+  // A box can shrink to nothing while a phone turns or a window is resized.
+  const wide = Math.max(1, box.right - box.left), tall = Math.max(1, box.bottom - box.top)
   const views: Camera[] = []
   for (let pitch = 0.55; pitch <= 1.06; pitch += 0.05) {
     const flat = { x, z, far, pitch, scale: 1, left: 0, top: 0 }
@@ -99,7 +101,7 @@ export function frameAll(spots: { x: number; z: number }[], box: { left: number;
     const side = [Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.x))]
     const rise = [Math.min(...points.map((p) => p.y)), Math.max(...points.map((p) => p.y))]
     // A few tiles alone must not grow over the whole screen.
-    const scale = Math.min((box.right - box.left) / Math.max(1, side[1] - side[0]), (box.bottom - box.top) / (rise[1] - rise[0]), 42)
+    const scale = Math.min(wide / Math.max(1, side[1] - side[0]), tall / (rise[1] - rise[0]), 42)
     views.push({ ...flat, scale, left: (box.left + box.right) / 2 - scale * (side[0] + side[1]) / 2, top: (box.top + box.bottom) / 2 - scale * (rise[0] + rise[1]) / 2 })
   }
   // The higher the camera, the better the rows are seen: it goes up while the tiles stay almost as large.

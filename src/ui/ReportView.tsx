@@ -26,6 +26,7 @@ export function ReportView({ report, shared = false }: { report: Snapshot; share
   const plan = exam && steps.length ? planOf(steps, report.start, exam) : null
   const { works, answers, unchecked } = reportOf(graph, session, student.statuses)
   const name = (id: string) => t(skillOf(id).title)
+  const also = skillOf(session.goalId).also ?? []
 
   const blocks = [
     { title: ui.reportRoute, ordered: true, items: steps.map((id) => name(id) + (plan?.dates[id] ? ` (${day(plan.dates[id])})` : '')) },
@@ -34,9 +35,9 @@ export function ReportView({ report, shared = false }: { report: Snapshot; share
       return `${name(id)}: ${t(ui[status as Exclude<typeof status, 'unknown'>]).toLowerCase()}${proof ? `. ${t(proof)}` : ''}`
     }) },
     { title: ui.byAnswers, items: answers.map(({ id, right }) => `${name(id)}: ${t(right ? ui.answered : ui.wrong).toLowerCase()}`) },
-    { title: ui.notChecked, items: unchecked.map(name) },
+    { title: ui.notChecked, items: [...unchecked.map(name), ...also.map(t)] },
   ].filter((b) => b.items.length > 0)
-  const title = student.self ? t(ui.myReport) : `${t(student.name)}, ${student.grade} ${t(ui.grade)}`
+  const title = student.self ? t(ui.myReport) : `${t(student.name)}, ${student.grade}${t(ui.grade)}`
   const goal = `${t(ui.reportGoal)}: ${name(session.goalId)}`
 
   const share = async () => {

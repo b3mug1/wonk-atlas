@@ -6,7 +6,7 @@ import { buildGraph } from './core/graph'
 import type { Lang, Status } from './core/types'
 import { dataset } from './data/dataset'
 import { repairs } from './data/repairs'
-import { dominoPath, goalPath, navigate, pageAt, repairPath, SELF, SELF_GOAL } from './core/navigation'
+import { dominoPath, goalPath, navigate, pageAt, repairPath, SELF } from './core/navigation'
 
 export const graph = buildGraph(dataset)
 /** A direct link that only AI has suggested so far. */
@@ -14,6 +14,8 @@ export const isProposed = (from: string, to?: string) =>
   dataset.edges.some((e) => e.from === from && e.to === to && e.proposed)
 /** The worked example exists only for some students. */
 export const hasRepair = (studentId: string) => repairs.some((r) => r.studentId === studentId)
+/** The app asks only about maths: a topic of another subject has no question. */
+export const hasQuestion = (id: string) => dataset.questions.some((q) => q.skillId === id)
 export const skillOf = (id: string) => dataset.skills.find((s) => s.id === id)!
 
 export interface Shift { x: number; y: number }
@@ -50,7 +52,7 @@ interface AppState {
   setStudent(id: string): void
   pickGoal(id: string): void
   /** A clean check of the person at the screen, for the domino. */
-  playDomino(): void
+  playDomino(goalId: string): void
   restoreRoute(studentId: string, goalId?: string): void
   answer(skillId: string, correct: boolean): void
   checkMore(): void
@@ -125,10 +127,10 @@ export const useApp = create<AppState>()(persist((set, get) => ({
     set(begin(goalId, s.studentId, s.passed))
     navigate(goalPath(s.studentId, goalId))
   },
-  playDomino: () => {
+  playDomino: (goalId) => {
     // Several people may take turns at one screen, so nothing is left from the one before.
-    set((s) => ({ studentId: SELF, passed: { ...s.passed, [SELF]: [] }, ...begin(SELF_GOAL, SELF, {}) }))
-    navigate(dominoPath(SELF, SELF_GOAL))
+    set((s) => ({ studentId: SELF, passed: { ...s.passed, [SELF]: [] }, ...begin(goalId, SELF, {}) }))
+    navigate(dominoPath(SELF, goalId))
   },
   restoreRoute: (studentId, goalId) => set((s) => {
     if (goalId) return s.studentId === studentId && s.session?.goalId === goalId ? s : { studentId, ...begin(goalId, studentId, s.passed) }
@@ -139,7 +141,10 @@ export const useApp = create<AppState>()(persist((set, get) => ({
   checkMore: () => set((s) => (s.session ? { session: checkMore(s.session), outcome: null, selected: null } : s)),
   clearProgress: () => { set({ goalId: null, session: null, passed: {}, lastPassed: {}, ...fresh }); navigate('/') },
   startRepeat: () =>
-    set((s) => (s.session ? { repeating: route(graph, s.session).steps[0] ?? null, outcome: null, selected: null, explaining: false } : s)),
+    set((s) => {
+      const step = s.session && route(graph, s.session).steps[0]
+      return step && hasQuestion(step) ? { repeating: step, outcome: null, selected: null, explaining: false } : s
+    }),
   finishRepeat: (skillId, passed) =>
     set((s) => {
       if (!s.session || s.repeating !== skillId) return s

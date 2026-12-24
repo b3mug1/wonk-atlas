@@ -79,6 +79,13 @@ test.each(['/nothing', '/learn/nobody/unknown', '/learn/amir-8b/unknown', '/repa
   expect(screen.getByRole('alert').querySelector('a')?.getAttribute('href')).toBe('/')
 })
 
+test('the short address of the domino opens the choice of a topic for the person at the screen', () => {
+  history.replaceState(null, '', '/domino')
+  render(<App />)
+  expect(useApp.getState().studentId).toBe('me')
+  expect(screen.getByRole('combobox', { name: 'Ученик' }).textContent).toContain('Это я')
+  expect(screen.getByRole('heading', { name: 'Что не получается?' })).toBeTruthy()
+})
 test('route IDs are encoded and decoded without changing their meaning', () => {
   expect(pageAt(goalPath('student name', 'concept:math/topic'))).toEqual({ kind: 'learn', studentId: 'student name', goalId: 'concept:math/topic' })
 })

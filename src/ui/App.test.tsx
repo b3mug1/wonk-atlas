@@ -24,7 +24,7 @@ afterEach(() => {
 const button = (name: string | RegExp) =>
   screen.getByRole('button', { name: typeof name === 'string' ? tr({ ru: name, kk: name }, 'ru') : name })
 const click = (name: string | RegExp) => fireEvent.click(button(name))
-const steps = () => within(screen.getByRole('list', { name: /маршрут|бағытың/ })).getAllByRole('heading').map((h) => h.textContent)
+const steps = () => within(screen.getByRole('list', { name: /маршрут/ })).getAllByRole('heading').map((h) => h.textContent)
 const asking = () => currentSkill(useApp.getState().session!)
 const answerRight = () => {
   const q = dataset.questions.find((x) => x.skillId === asking())!
@@ -79,7 +79,7 @@ test('language switches in the middle of a check', () => {
   click(/^Решение квадратных уравнений/)
   click(/^Не знаю/)
   click('ҚАЗ')
-  expect(screen.getByText(/Сұрақ 2/)).toBeTruthy()
+  expect(screen.getByText(/2-сұрақ/)).toBeTruthy()
   expect(document.documentElement.lang).toBe('kk')
 })
 test('the second click of a double click does not answer the next question', () => {

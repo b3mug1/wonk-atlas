@@ -5,7 +5,7 @@ import { mapOf } from '../core/map'
 import type { Dataset } from '../core/types'
 import { NODE, visibleIds } from '../core/view'
 import { algebra } from '../test/algebra'
-import { dataset } from './dataset'
+import { dataset, startGoals } from './dataset'
 import { validate } from './validate'
 
 const l = { ru: 'а', kk: 'ә' }
@@ -14,7 +14,7 @@ const student = (name: string) => dataset.students.find((s) => s.name.ru === nam
 
 test('WONK slice is valid', () => {
   expect(validate(dataset)).toEqual([])
-  expect(dataset.skills).toHaveLength(50)
+  expect(dataset.skills.filter((s) => !s.subject)).toHaveLength(50)
   expect(dataset.questions.every((q) => q.again)).toBe(true)
 })
 test('correct answers are not always in the same place', () => {
@@ -142,8 +142,27 @@ test('a gap confirmed by works never disappears behind a topic that was not chec
   expect(r.steps[0]).toBe('g5-fraction-multiplication-division')
   expect(visibleIds(graph, s, [])).toEqual(expect.arrayContaining([...r.steps, ...r.via]))
 })
+test('a topic of another subject can only be a goal, and names what stays unchecked', () => {
+  const outside = dataset.skills.filter((s) => s.subject)
+  expect(outside.map((s) => s.subject)).toEqual(['chemistry', 'physics', 'physics'])
+  for (const s of outside) {
+    expect(g.unlocks(s.id)).toEqual([])
+    expect(s.also!.length).toBeGreaterThan(0)
+    expect(startGoals).toContain(s.id)
+  }
+  expect(student('Это я').goals).toEqual(expect.arrayContaining(startGoals))
+})
 test('links suggested by AI keep their mark', () => {
-  expect(dataset.edges.filter((e) => e.proposed)).toHaveLength(68)
+  // The maths part. Links to other subjects are counted apart: experts have confirmed none of them.
+  const outside = dataset.skills.filter((s) => s.subject).map((s) => s.id)
+  const [maths, others] = [false, true].map((other) => dataset.edges.filter((e) => outside.includes(e.to) === other))
+  expect([maths.length, maths.filter((e) => e.proposed).length]).toEqual([100, 68])
+  expect(others.map((e) => [e.from, e.to, e.proposed])).toEqual(expect.arrayContaining([
+    ['g6-proportions', 'g8-mole-and-molar-mass', true],
+    ['g6-proportions', 'g8-lenses-images', true],
+    ['g8-trigonometric-ratios', 'g10-projectile-motion', true],
+  ]))
+  expect(others).toHaveLength(3)
   const link = (from: string, to: string) => dataset.edges.find((e) => e.from === from && e.to === to)
   expect(link('g7-special-products', 'g7-factorization')?.proposed).toBe(true)
   expect(link('g7-special-products', 'g8-quadratic-trinomials')?.proposed).toBe(false)

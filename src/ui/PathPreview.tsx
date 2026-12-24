@@ -34,7 +34,7 @@ export function PathPreview({ goalId }: { goalId: string }) {
               <li key={id} className={goal ? 'goal' : known ? undefined : 'unknown'}
                 style={{ top: y(i) - ROW / 2, height: ROW, '--x': `${x(i)}px`, '--i': i } as React.CSSProperties}>
                 <span className="dot" aria-hidden="true">{goal ? '★' : known ? i + 1 : '?'}</span>
-                <span className="label">{t(skillOf(id).title)}<small>{skillOf(id).grade} {t(ui.grade)}</small></span>
+                <span className="label">{t(skillOf(id).title)}<small>{skillOf(id).grade}{t(ui.grade)}</small></span>
               </li>
             )
           })}

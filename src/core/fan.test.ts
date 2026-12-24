@@ -68,3 +68,11 @@ test('names keep their order, stay inside and leave a gap between each other', (
   }
   expect(moveApart([50, 200], [40, 40], 0, 300).at).toEqual([50, 200])
 })
+test('a stage with no room left still gets a camera, so the page does not break', () => {
+  const spots = [{ x: -2, z: -4 }, { x: 0, z: 0 }, { x: 2, z: -4 }]
+  for (const box of [{ left: 34, top: 88, right: 376, bottom: 40 }, { left: 34, top: 88, right: 20, bottom: 400 }]) {
+    const camera = frameAll(spots, box)
+    expect(camera.scale).toBeGreaterThan(0)
+    expect(Number.isFinite(project(camera, 0, 0, 0).x)).toBe(true)
+  }
+})

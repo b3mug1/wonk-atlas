@@ -75,7 +75,7 @@ export function RepairView({ onRoute }: { onRoute(goalId: string): void }) {
         <ol className="repair-chain">
           {way.map((id, i) => <li key={id} className={stage === 'done' || (step === 1 ? i === 0 : i === way.length - 1) ? 'lit' : undefined}>
             <span className="repair-dot" aria-hidden="true">{stage === 'done' ? '✓' : i + 1}</span>
-            <strong>{t(skillOf(id).title)}</strong><small>{skillOf(id).grade} {t(ui.grade)}</small>
+            <strong>{t(skillOf(id).title)}</strong><small>{skillOf(id).grade}{t(ui.grade)}</small>
           </li>)}
         </ol>
       </section>

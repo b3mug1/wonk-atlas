@@ -181,6 +181,9 @@ h1:focus, h2:focus { outline: none; }
 .progress i[class^='is-'] { background: var(--status); animation: pop .4s var(--spring); }
 .progress .now { background: #a5a4ff; }
 .options .unsure { border-style: dashed; }
+.subject { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.subject i { flex: none; width: 10px; height: 10px; border-radius: 3px; box-shadow: 0 0 0 1px rgb(17 17 17 / 18%); }
+.options button strong { display: block; }
 .last { display: flex; gap: 8px; align-items: center; min-height: 24px; font-size: 14px; }
 
 .num {
@@ -359,12 +362,14 @@ h1:focus, h2:focus { outline: none; }
   .map .node { cursor: pointer; }
   .night { height: clamp(250px, 42svh, 440px); }
   .work:has(.side.done) .night { height: clamp(320px, 60svh, 620px); }
+  .work:has(.choice) .night { height: clamp(200px, 30svh, 320px); }
   .night-grade b { font-size: 12px; }
   .night-subject { font-size: 11px; gap: 4px; }
   .night-subject i { width: 8px; height: 8px; }
   .night-count { left: 0; right: 0; top: 10px; bottom: auto; text-align: center; font-size: 14px; }
   .night-count b { display: inline; margin-right: 4px; font-size: clamp(26px, 8.7vw, 34px); }
   .night-count.idle { left: 16px; right: auto; top: auto; bottom: 28px; font-size: 12px; }
+  .work:has(.choice) .night-count.idle { top: 12px; bottom: auto; }
   .domino-entry { min-height: 0; padding: 20px 20px 0; border-radius: 22px; background: #1e1660; }
   .domino-entry > div { width: auto; }
   .domino-entry img { position: static; width: calc(100% + 40px); max-width: none; height: auto; margin: -8px -20px 0; mask-image: none; }

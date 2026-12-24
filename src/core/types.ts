@@ -10,6 +10,10 @@ export interface Skill {
   grade?: number
   title: L10n
   material: L10n
+  /** A topic of another subject. It can only be a goal: the questions are about the maths under it. */
+  subject?: string
+  /** What else a topic of another subject relies on. Nobody asks about these topics here. */
+  also?: L10n[]
   /** How many topics of the whole WONK graph rely on this one. */
   dependents?: number
   video?: { ru?: Video; kk?: Video }

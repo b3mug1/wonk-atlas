@@ -31,7 +31,7 @@ export function SkillNode({ id, data }: NodeProps<SkillNodeType>) {
       <button className={classes.filter(Boolean).join(' ')} aria-pressed={isSelected}
         style={{ animationDelay: `${level * 50}ms` }} onClick={() => select(id)}>
         <span className="badge" key={status}><StatusIcon status={status} /></span>
-        <span className="name">{title}<small><span className="sr-only">{skillOf(id).grade} {t(ui.grade)}. </span>{t(ui[status])}</small></span>
+        <span className="name">{title}<small><span className="sr-only">{skillOf(id).grade}{t(ui.grade)}. </span>{t(ui[status])}</small></span>
         {step && <b className="num">{step}</b>}
       </button>
       {(folded > 0 || isOpen) && (

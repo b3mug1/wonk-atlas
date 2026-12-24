@@ -6,6 +6,7 @@ import { graph, hasRepair, skillOf, useApp } from '../store'
 import { DominoEntry } from './DominoView'
 import { useT } from './hooks'
 import { PathPreview } from './PathPreview'
+import { SubjectTag } from './Subject'
 
 export function GoalPicker({ returning, onRepair }: { returning: boolean; onRepair?: () => void }) {
   const t = useT()
@@ -26,7 +27,7 @@ export function GoalPicker({ returning, onRepair }: { returning: boolean; onRepa
         <div className="students" role="group" aria-label={t(ui.who)}>
           {dataset.students.map((s) => (
             <button key={s.id} aria-pressed={s.id === studentId} onClick={() => setStudent(s.id)}>
-              {t(s.name)}{!s.self && `, ${s.grade} ${t(ui.grade)}`}
+              {t(s.name)}{!s.self && `, ${s.grade}${t(ui.grade)}`}
             </button>
           ))}
         </div>
@@ -44,6 +45,8 @@ export function GoalPicker({ returning, onRepair }: { returning: boolean; onRepa
                 onPointerEnter={() => setPointed(id)} onFocus={() => setPointed(id)}>
                 <span>
                   <strong>{t(skillOf(id).title)}</strong>
+                  {/* Only the person at the screen can start from other subjects too. */}
+                  {student.self && <SubjectTag id={id} />}
                   <small>{t(ui.needFirst)}: {graph.prereqs(id).slice(0, 3).map((p) => t(skillOf(p).title).toLowerCase()).join(', ')}</small>
                 </span>
                 <span className="go" aria-hidden="true">→</span>

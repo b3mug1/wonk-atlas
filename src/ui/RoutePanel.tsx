@@ -3,9 +3,10 @@ import { dominoPath, navigate } from '../core/navigation'
 import { nextStep, route, type Session } from '../core/diagnosis'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
-import { graph, isProposed, planFor, skillOf, useApp } from '../store'
+import { graph, hasQuestion, isProposed, planFor, skillOf, useApp } from '../store'
 import { useDay, useFocusOn, useT } from './hooks'
 import { PlanBox } from './PlanBox'
+import { AlsoNeeds, SubjectTag } from './Subject'
 import { WayList } from './WayList'
 
 function VideoLink({ skillId }: { skillId: string }) {
@@ -56,13 +57,13 @@ export function RoutePanel({ session }: { session: Session }) {
         </p>
       )}
       {steps.length > 1 && <p className="lead">{t(ui.whatNext)}</p>}
-      {noGaps && !outcome && <p className="lead">{t(ui.noGaps)}</p>}
+      {noGaps && !outcome && <p className="lead">{t(skillOf(session.goalId).subject ? ui.noGapsInMath : ui.noGaps)}</p>}
       {session.asked.length > 0 && <p className="muted">{t(ui.byShortCheck)}</p>}
       {steps.length > 0 && <PlanBox plan={plan} total={steps.length} />}
       <ol className="steps" aria-label={t(ui.routeTitle)}>
         {steps.map((id, i) => {
           const next = nextStep(graph, steps, id)
-          const { grade, title, material, dependents } = skillOf(id)
+          const { grade, title, material, dependents, subject } = skillOf(id)
           return (
             <li key={id} className={id === selected ? 'selected' : undefined} style={{ '--i': i } as React.CSSProperties}>
               <span className="num" aria-hidden="true">{i + 1}</span>
@@ -71,7 +72,7 @@ export function RoutePanel({ session }: { session: Session }) {
                 <h3>{t(title)}</h3>
                 {plan && plan.days > 0 && <p className={plan.dates[id] ? 'day' : 'day late'}>{plan.dates[id] ? day(plan.dates[id]) : t(ui.late)}</p>}
                 <p className="muted">
-                  {grade} {t(ui.grade)}. {next ? `${t(ui.neededFor)} «${t(skillOf(next).title)}»` : t(ui.goal)}
+                  {subject ? <SubjectTag id={id} /> : <>{grade}{t(ui.grade)}</>}. {next ? `${t(ui.neededFor)} «${t(skillOf(next).title)}»` : t(ui.goal)}
                 </p>
                 {isProposed(id, next) && <p className="ai">{t(ui.proposed)}</p>}
                 {evidence[id] && <p className="note"><strong>{t(ui.fromWork)}:</strong> {t(evidence[id])}</p>}
@@ -85,7 +86,7 @@ export function RoutePanel({ session }: { session: Session }) {
                   {explaining && <WayList way={wayOnMap(mapOf(graph, dataset.edges, session, expanded), id, session.goalId)} />}
                 </>}
                 {i === 0 && !!dependents && <button className="ghost why" onClick={() => navigate(dominoPath(studentId, session.goalId))}>{t(ui.showDomino)}</button>}
-                {i === 0 && <button className="primary" onClick={startRepeat}>{t(ui.checkMyself)}</button>}
+                {i === 0 && (hasQuestion(id) ? <button className="primary" onClick={startRepeat}>{t(ui.checkMyself)}</button> : <p className="muted">{t(ui.noQuestion)}</p>)}
               </div>
             </li>
           )
@@ -99,6 +100,7 @@ export function RoutePanel({ session }: { session: Session }) {
         </ul>
         <button onClick={checkMore}>{t(ui.checkMore)}</button>
       </>}
+      <AlsoNeeds goalId={session.goalId} />
       <button onClick={() => showReport(true)}>{t(ui.showTeacher)}</button>
     </section>
   )

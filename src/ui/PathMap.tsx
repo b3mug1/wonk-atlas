@@ -55,6 +55,7 @@ const PHONE_FIT = { padding: { top: '64px', right: '16px', bottom: '52px', left:
 function Floors({ floors, height }: { floors: Floor[]; height: number }) {
   const t = useT()
   const { y, zoom } = useViewport()
+  const word = t(ui.grade) // The word stands under the number, and the Kazakh hyphen stays above, with the number.
   return (
     <div className="floors" aria-hidden="true">
       {floors.map((f, i) => {
@@ -67,7 +68,7 @@ function Floors({ floors, height }: { floors: Floor[]; height: number }) {
         const from = Math.max(0, f.top * zoom + y), to = Math.min(height, f.bottom * zoom + y)
         return (
           <div key={f.grade} style={style}>
-            <p style={{ top: (from + to) / 2 - top, visibility: to - from < 36 ? 'hidden' : undefined }}><b>{f.grade}</b> {t(ui.grade)}</p>
+            <p style={{ top: (from + to) / 2 - top, visibility: to - from < 36 ? 'hidden' : undefined }}><b>{`${f.grade}${word[0]}`.trim()}</b>{word.slice(1)}</p>
           </div>
         )
       })}

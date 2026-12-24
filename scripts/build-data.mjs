@@ -7,8 +7,10 @@ const dir = process.argv[2]
 const read = (name) => JSON.parse(readFileSync(join(dir, name), 'utf8'))
 const { nodes, links } = read('concepts.json')
 const slice = readFileSync(new URL('./slice.txt', import.meta.url), 'utf8').split(/\s+/).filter(Boolean)
+/** Topics of other subjects a check can start from. The questions stay in the maths they rely on. */
+const outside = ['chemistry/g8-mole-and-molar-mass', 'physics/g8-lenses-images', 'physics/g10-projectile-motion']
 const full = (id) => `concept:math/${id}`
-const short = (id) => id.replace('concept:math/', '')
+const short = (id) => id.replace(/^concept:[^/]+\//, '')
 
 const byId = new Map(nodes.map((n) => [n.id, n]))
 const dependents = new Map()
@@ -25,15 +27,18 @@ const video = (n, lang) => {
   return v && { title: v.title, url: v.url, lang }
 }
 
-const skills = slice.map((id) => {
-  const n = byId.get(full(id))
+const kept = [...slice.map(full), ...outside.map((id) => `concept:${id}`)]
+const inSlice = new Set(kept)
+const skills = kept.map((id) => {
+  const n = byId.get(id)
   if (!n) throw new Error(`No concept ${id}`)
+  /** What else a topic of another subject relies on: nobody asks about it here, and the app says so. */
+  const also = links.filter((l) => l.source === id && !inSlice.has(l.target)).map((l) => byId.get(l.target))
   return {
-    id, grade: n.grade, title: { ru: n.title_ru, kk: n.title_kk }, about_ru: n.about_ru,
+    id: short(id), ...(n.domain !== 'math' && { subject: n.domain, also: also.map((o) => ({ ru: o.title_ru, kk: o.title_kk })) }), grade: n.grade, title: { ru: n.title_ru, kk: n.title_kk }, about_ru: n.about_ru,
     dependents: countDependents(n.id), video: { ru: video(n, 'ru'), kk: video(n, 'kk') },
   }
 })
-const inSlice = new Set(slice.map(full))
 const edges = links.filter((l) => inSlice.has(l.source) && inSlice.has(l.target))
   .map((l) => ({ from: short(l.target), to: short(l.source), why_ru: l.why_ru || null, approved: l.status === 'approved' }))
 
@@ -45,11 +50,11 @@ const students = read('students.json').map((s) => {
   const confirmed = all.filter(([, c]) => c.evidence_count > 0)
   const assumed = all.filter(([, c]) => c.evidence_count === 0)
   const gaps = (list) => list.filter(([, c]) => c.status === 'gap').length
-  const kept = (list) => list.filter(([id]) => inSlice.has(id))
+  const own = (list) => list.filter(([id]) => inSlice.has(id))
   return {
     id: s.id, name: s.name, grade: s.grade, goals: [...s.target_concepts.map(short), ...(extraGoals[s.id] ?? [])],
-    statuses: Object.fromEntries(kept(confirmed).map(([id, c]) => [short(id), c.status])),
-    assumed: kept(assumed).filter(([, c]) => c.status !== 'mastered').map(([id]) => short(id)),
+    statuses: Object.fromEntries(own(confirmed).map(([id, c]) => [short(id), c.status])),
+    assumed: own(assumed).filter(([, c]) => c.status !== 'mastered').map(([id]) => short(id)),
     confirmedGaps: gaps(confirmed), assumedGaps: gaps(assumed),
   }
 })

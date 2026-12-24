@@ -30,7 +30,7 @@ export function App({ errors = datasetErrors }: { errors?: string[] }) {
   const hash = hashPart === undefined ? '' : `#${hashPart}`
   const page = useMemo(() => pageAt(pathname), [pathname])
   const student = 'studentId' in page ? dataset.students.find((s) => s.id === page.studentId) : undefined
-  const valid = page.kind === 'home' || (student && ('goalId' in page ? student.goals?.includes(page.goalId) : hasRepair(student.id)))
+  const valid = page.kind === 'home' || page.kind === 'start' || (student && ('goalId' in page ? student.goals?.includes(page.goalId) : hasRepair(student.id)))
   const shared = useMemo(() => readLink(dataset, hash), [hash])
   useEffect(() => { if (shared) setLang(shared.lang) }, [shared, setLang])
   useEffect(() => {
@@ -63,6 +63,7 @@ export function App({ errors = datasetErrors }: { errors?: string[] }) {
   if ('studentId' in page && app.studentId !== page.studentId || 'goalId' in page && session?.goalId !== page.goalId) {
     return <><Header /><main className="picker" aria-busy="true">{t(ui.loading)}</main></>
   }
+  if (page.kind === 'start') return <><Header /><DominoView session={null} /></>
   if (page.kind === 'repair') return <><Header onExitRepair={() => navigate('/')} /><RepairView key={app.studentId} onRoute={app.pickGoal} /></>
   if (!session) return null
   if (page.kind === 'domino') return <><Header /><DominoView session={session} /></>

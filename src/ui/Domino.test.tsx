@@ -17,6 +17,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); history.replaceState(null, '', '/') })
 
 const open = (path: string) => { history.replaceState(null, '', path); return render(<App />) }
+const start = (topic = /Решение квадратных уравнений/) => { const page = open('/domino'); click(topic); return page }
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 const session = () => useApp.getState().session!
 const unsure = () => { while (currentSkill(session())) click(/^Не знаю/) }
@@ -31,11 +32,45 @@ test('the home page invites to find your own first tile', () => {
   open('/')
   expect(screen.getByText(/Одна тема из 6 класса держит 359 других/)).toBeTruthy()
   click('Найти свою')
+  expect(location.pathname).toBe('/domino')
+  expect(screen.getByRole('heading', { name: 'Что не получается?' })).toBeTruthy()
+  // Tiles of six subjects stand on the stage, so the page says at once what the questions are about.
+  expect(screen.getByText(/Вопросы только по математике/)).toBeTruthy()
+  click(/Решение квадратных уравнений/)
   expect(location.pathname).toBe(`/domino/me/${goal}`)
   expect(screen.getByText(/Вопрос 1/)).toBeTruthy()
 })
+test('a check can start from chemistry and goes down to the maths under it', async () => {
+  start(/Моль, молярная масса/)
+  expect(location.pathname).toBe('/domino/me/g8-mole-and-molar-mass')
+  expect(screen.getByText(/Проверяем тему: Пропорции/)).toBeTruthy()
+  expect(screen.getByText(/«Моль, молярная масса и количество вещества» опирается на математику/)).toBeTruthy()
+  unsure()
+  // The wave shows the way from the first tile to the very topic that was picked.
+  await screen.findByRole('heading', { name: 'Как это доходит до твоей темы' })
+  const names = [...document.querySelectorAll('.way strong')].map((e) => e.textContent)
+  expect(names[0]).toBe(skillOf(route(graph, session()).steps[0]).title.ru)
+  expect(names.at(-1)).toBe('Моль, молярная масса и количество вещества')
+  click('Начать отсюда')
+  const steps = within(screen.getByRole('list', { name: 'Твой маршрут' })).getAllByRole('heading')
+  expect(steps.at(-1)!.textContent).toBe('Моль, молярная масса и количество вещества')
+})
+test('without gaps in maths a chemistry topic is not called fine, and there is no question to open', () => {
+  start(/Моль, молярная масса/)
+  right()
+  const panel = screen.getByRole('complementary')
+  expect(panel.textContent).toContain('пока не проверяем: Относительная формульная масса, Атомы, молекулы и химические элементы')
+  click('Начать отсюда')
+  expect(screen.getByRole('complementary').textContent).toContain('пока не проверяем: Относительная формульная масса')
+  expect(screen.queryByRole('button', { name: 'Проверить себя' })).toBeNull()
+  expect(screen.getByText(/Вопроса по этой теме пока нет/)).toBeTruthy()
+  useApp.getState().startRepeat()
+  expect(useApp.getState().repeating).toBeNull()
+  click('Показать учителю')
+  expect(within(screen.getByRole('list', { name: 'Не проверено' })).getByText('Относительная формульная масса')).toBeTruthy()
+})
 test('after the check the first tile falls, and the route starts from the same topic', async () => {
-  open('/domino')
+  start()
   unsure()
   const first = route(graph, session()).steps[0]
   const panel = screen.getByRole('complementary')
@@ -51,15 +86,17 @@ test('after the check the first tile falls, and the route starts from the same t
   expect(within(screen.getByRole('list', { name: 'Твой маршрут' })).getAllByRole('heading')[0].textContent).toBe(skillOf(first).title.ru)
 })
 test('right answers find a support instead of a gap', () => {
-  open('/domino')
+  start()
   right()
   expect(document.activeElement?.textContent).toBe('Твоя опора')
   expect(screen.getByRole('complementary').textContent).toContain('не доказывает')
 })
 test('the next person can start again with a clean page', () => {
-  open('/domino')
+  start()
   unsure()
   click('Пройти заново')
+  expect(location.pathname).toBe('/domino')
+  click(/Линзы и изображения/)
   expect(screen.getByText(/Вопрос 1/)).toBeTruthy()
   expect(session().asked).toEqual([])
 })

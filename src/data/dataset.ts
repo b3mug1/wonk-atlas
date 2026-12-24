@@ -12,11 +12,16 @@ const variant = ([text, ...options]: Draft, seed: number): Variant => {
   return { text: l(text), options: wrong.toSpliced(correct, 0, right), correct }
 }
 
+/** What the domino check can start from: maths first, then the topics of other subjects. */
+export const startGoals = [SELF_GOAL, ...wonk.skills.filter((s) => s.subject).map((s) => s.id)]
+
 export const dataset: Dataset = {
   skills: wonk.skills.map((s) => ({
     id: s.id,
     grade: s.grade,
     title: s.title,
+    subject: s.subject,
+    also: s.also,
     dependents: s.dependents,
     video: s.video as Skill['video'],
     material: { ru: aboutRuFixes[s.id] ?? s.about_ru, kk: aboutKk[s.id] ?? '' },
@@ -39,7 +44,7 @@ export const dataset: Dataset = {
     })),
     {
       id: SELF, self: true, name: { ru: 'Это я', kk: 'Бұл мен' }, statuses: {}, confirmedGaps: 0,
-      goals: [SELF_GOAL, 'g6-proportion-word-problems', 'g10-trig-equations-basic'],
+      goals: [...startGoals, 'g6-proportion-word-problems', 'g10-trig-equations-basic'],
     },
   ],
 }

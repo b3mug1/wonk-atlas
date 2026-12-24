@@ -43,6 +43,26 @@ function widthOf(name: string, n: number, phone: boolean) {
   return (phone ? 16 : 22) + long(name, 600) + long(String(n), 900)
 }
 
+/** Where the middle of a tile is on the screen. */
+function pointOf(tiles: Float32Array, camera: Camera, i: number) {
+  const [x, z, turn, fall] = tiles.subarray(i * STRIDE, i * STRIDE + 4)
+  const lies = Math.sin(fall)
+  return project(camera, x + Math.sin(turn) * lies, Math.cos(fall) + 0.2, z - Math.cos(turn) * lies)
+}
+
+/** The same tiles with one way lit and the rest of the wave dimmed. */
+function litWay(tiles: Float32Array, tilesOfWave: Iterable<number>, way: number[]) {
+  const shown = tiles.slice()
+  for (const i of tilesOfWave) {
+    const at = i * STRIDE
+    if (way.includes(i)) { shown.set([1, 1, 1, 1.6], at + 5); shown[at + 10] = 0.7 } else {
+      for (let k = 5; k < 8; k++) shown[at + k] *= 0.5
+      shown[at + 8] = 0.3
+    }
+  }
+  return shown
+}
+
 interface Props {
   whole: Whole
   /** The topic being asked about. */
@@ -50,12 +70,14 @@ interface Props {
   answered: { topic: number; right: boolean }[]
   /** The first tile: once it is known, the wave starts. */
   root: number | null
+  /** The topic the person started from: when the wave is over, the way to it lights up. */
+  target: number | null
   /** Changes when the wave has to run again. */
   run: number
 }
 
 /** The whole WONK graph as domino tiles. The topics that rely on the first one line up as a fan and fall. */
-export function DominoStage({ whole, asking, answered, root, run }: Props) {
+export function DominoStage({ whole, asking, answered, root, target, run }: Props) {
   const t = useT()
   const lang = useApp((s) => s.lang)
   const phone = useIsPhone()
@@ -114,8 +136,10 @@ export function DominoStage({ whole, asking, answered, root, run }: Props) {
     })
     const here = asking === null ? null : theatre.spots.get(asking)!
     const everything = frameAll([...theatre.spots.values()], { left: 10, top: 10, right: width - 10, bottom: floor - 10 })
-    const start = show ? close({ x: 0, z: -3.4 }, phone ? 38 : 62, 0.42, 0.56) : here ? close(here, phone ? 21 : 32, 0.6, phone ? 0.52 : 0.55) : everything
-    const guide: [number, number, number] = show ? [-1.2, 0, 0.8] : here ? [here.x, 1.5 + REACH * 1.3, here.z] : [0, 0, 0]
+    // Before a topic is picked the robot waits in front of the first row.
+    const front = Math.max(...[...theatre.spots.values()].filter((s) => Math.abs(s.x) < 1).map((s) => s.z))
+    const start = show ? close({ x: 0, z: -3.4 }, phone ? 38 : 62, 0.42, 0.56) : here ? close(here, phone ? 21 : 32, 0.6, phone ? 0.52 : 0.55) : close({ x: 0, z: front - 3 }, phone ? 19 : 30, 0.5, 0.6)
+    const guide: [number, number, number] = show ? [-1.2, 0, 0.8] : here ? [here.x, 1.5 + REACH * 1.3, here.z] : [0, 0, front + 2.2]
 
     const first = now.current === null
     const from = now.current ?? { tiles: goal.map((v, k) => (k % STRIDE === 4 ? 0 : v)), camera: everything, robot: guide }
@@ -161,18 +185,26 @@ export function DominoStage({ whole, asking, answered, root, run }: Props) {
       }
     }
 
-    if (calm || again) { frame(1e9); played.current = key; return }
+    const arrive = () => {
+      played.current = key
+      if (!show || target === null || !show.fan.spots.has(target) || !now.current) return
+      const { tiles, camera } = now.current
+      const { x, y } = pointOf(tiles, camera, target)
+      scene.current?.draw(litWay(tiles, show.fan.spots.keys(), chainTo(show.wave, target)), camera, width, height)
+      setPointed({ topic: target, x, y })
+    }
+    if (calm || again) { frame(1e9); arrive(); return }
     let next = 0
     const began = performance.now()
     const tick = () => {
       const ms = performance.now() - began
       frame(ms)
       if (ms < Math.max(total, first ? 1500 : 900)) next = requestAnimationFrame(tick)
-      else if (show) played.current = key
+      else if (show) arrive()
     }
     tick()
     return () => cancelAnimationFrame(next)
-  }, [topics, theatre, show, root, run, asking, answered, width, height, floor, phone, restored])
+  }, [topics, theatre, show, root, target, run, asking, answered, width, height, floor, phone, restored])
   useEffect(() => {
     const drawn = canvas.current!
     const lose = (e: Event) => { e.preventDefault(); scene.current = null }
@@ -192,18 +224,7 @@ export function DominoStage({ whole, asking, answered, root, run }: Props) {
   const light = (topic: number | null) => {
     if (!now.current || !scene.current || !show || played.current !== `${root} ${run}`) return
     const { tiles, camera } = now.current
-    const shown = tiles.slice()
-    if (topic !== null) {
-      const way = new Set(chainTo(show.wave, topic))
-      for (const i of show.fan.spots.keys()) {
-        const at = i * STRIDE
-        if (way.has(i)) { shown.set([1, 1, 1, 1.6], at + 5); shown[at + 10] = 0.7 } else {
-          for (let k = 5; k < 8; k++) shown[at + k] *= 0.5
-          shown[at + 8] = 0.3
-        }
-      }
-    }
-    scene.current.draw(shown, camera, width, height)
+    scene.current.draw(topic === null ? tiles : litWay(tiles, show.fan.spots.keys(), chainTo(show.wave, topic)), camera, width, height)
   }
   const choose = (next: { topic: number; x: number; y: number } | null) => {
     if (next?.topic === pointed?.topic) return
@@ -217,10 +238,8 @@ export function DominoStage({ whole, asking, answered, root, run }: Props) {
     const { tiles, camera } = now.current
     let best: typeof pointed = null, near = phone ? 20 : 26
     topics.forEach((_, i) => {
-      const [px, pz, turn, fall, size] = tiles.subarray(i * STRIDE, i * STRIDE + 5)
-      if (size < 0.5) return
-      const lies = Math.sin(fall)
-      const p = project(camera, px + Math.sin(turn) * lies, Math.cos(fall) + 0.2, pz - Math.cos(turn) * lies)
+      if (tiles[i * STRIDE + 4] < 0.5) return
+      const p = pointOf(tiles, camera, i)
       const d = Math.hypot(p.x - x, p.y - y)
       if (d < near) { near = d; best = { topic: i, x: p.x, y: p.y } }
     })
@@ -270,16 +289,16 @@ export function DominoStage({ whole, asking, answered, root, run }: Props) {
         <div className="pusher" ref={robot} aria-hidden="true"><Robot /></div>
         {labels && show && (
           <div className="night-labels" key={run} style={{ animationDelay: `${show.end - 500}ms` }} aria-hidden="true">
-            {labels.grades.map((g) => <p key={g.grade} className="night-grade" style={{ left: g.x, top: g.y }}><b>{g.grade}</b>{!phone && ` ${t(ui.grade)}`}</p>)}
+            {labels.grades.map((g) => <p key={g.grade} className="night-grade" style={{ left: g.x, top: g.y }}><b>{g.grade}</b>{!phone && t(ui.grade)}</p>)}
             {labels.names.map((n) => <p key={n.subject} className="night-subject" style={{ left: n.x, top: n.y }}><i style={{ background: subjects[n.subject].color }} />{n.name} <b>{n.n}</b></p>)}
           </div>
         )}
         {show
           ? <p className="night-count" aria-hidden="true"><b ref={count}>{topicsCount(show.wave.order.length - 1, lang)}</b> {t(ui.inWave)}</p>
-          : <p className="night-count idle">{topicsCount(topics.length, lang)} WONK. {t(ui.eachTile)}</p>}
+          : <p className="night-count idle">{t(ui.inGraph).replace('{n}', topicsCount(topics.length, lang))} {t(ui.eachTile)}</p>}
         {pointed && (
           <p className={pointed.y > height - 110 ? 'night-tip above' : 'night-tip'} style={{ left: Math.min(Math.max(pointed.x, 112), width - 112), top: pointed.y }}>
-            {tr(topics[pointed.topic].title, lang)}<small>{topics[pointed.topic].grade} {t(ui.grade)}</small>
+            {tr(topics[pointed.topic].title, lang)}<small>{topics[pointed.topic].grade}{t(ui.grade)}</small>
           </p>
         )}
       </>}

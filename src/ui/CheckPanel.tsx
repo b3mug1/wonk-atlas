@@ -15,10 +15,11 @@ export function CheckPanel({ session, skillId }: { session: Session; skillId: st
   const { answer, studentId } = useApp()
   const assumed = dataset.students.find((s) => s.id === studentId)?.assumed?.includes(skillId)
   const last = session.asked.at(-1)
+  const goal = skillOf(session.goalId)
   const status = last && displayStatus(graph, session, last)
   return (
-    <QuestionPanel title={`${t(ui.question)} ${session.asked.length + 1}, ${t(ui.atMost)}`}
-      skillId={skillId} question={questionOf(skillId)} hint={assumed ? t(ui.assumedHint) : undefined}
+    <QuestionPanel title={`${t(ui.question).replace('{n}', String(session.asked.length + 1))}, ${t(ui.atMost)}`}
+      skillId={skillId} question={questionOf(skillId)} hint={assumed ? t(ui.assumedHint) : goal.subject ? t(ui.underMath).replace('{topic}', t(goal.title)) : undefined}
       onAnswer={(correct) => answer(skillId, correct)}
       progress={
         <div className="progress" aria-hidden="true">

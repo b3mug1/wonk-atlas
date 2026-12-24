@@ -53,7 +53,7 @@ export function StudentPicker() {
           className={active === i ? 'highlighted' : undefined} onPointerMove={() => setActive(i)}
           onMouseDown={(e) => e.preventDefault()} onClick={() => choose(i)}>
           <span className="student-avatar" aria-hidden="true">{letter(student)}</span>
-          <span><strong>{t(student.name)}</strong><small>{student.self ? t(ui.onlyAnswers) : `${student.grade} ${t(ui.grade)}`}</small></span>
+          <span><strong>{t(student.name)}</strong><small>{student.self ? t(ui.onlyAnswers) : `${student.grade}${t(ui.grade)}`}</small></span>
           {student.id === studentId && <span className="student-check" aria-hidden="true">✓</span>}
         </li>)}
       </ul>}
