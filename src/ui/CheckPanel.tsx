@@ -1,8 +1,7 @@
-import { LIMIT, type Session } from '../core/diagnosis'
-import { displayStatus } from '../core/view'
+import { LIMIT, statusOf, type Session } from '../core/diagnosis'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
-import { graph, skillOf, useApp } from '../store'
+import { skillOf, useApp } from '../store'
 import { useT } from './hooks'
 import { QuestionPanel } from './QuestionPanel'
 import { StatusIcon } from './StatusIcon'
@@ -16,21 +15,22 @@ export function CheckPanel({ session, skillId }: { session: Session; skillId: st
   const assumed = dataset.students.find((s) => s.id === studentId)?.assumed?.includes(skillId)
   const last = session.asked.at(-1)
   const goal = skillOf(session.goalId)
-  const status = last && displayStatus(graph, session, last)
+  const status = last && statusOf(session, last)
   return (
     <QuestionPanel title={`${t(ui.question).replace('{n}', String(session.asked.length + 1))}, ${t(ui.atMost)}`}
-      skillId={skillId} question={questionOf(skillId)} hint={assumed ? t(ui.assumedHint) : goal.subject ? t(ui.underMath).replace('{topic}', t(goal.title)) : undefined}
+      skillId={skillId} question={questionOf(skillId)} withSubject={Boolean(goal.subject)}
+      hint={assumed ? t(ui.assumedHint) : undefined}
       onAnswer={(correct) => answer(skillId, correct)}
       progress={
         <div className="progress" aria-hidden="true">
           {Array.from({ length: LIMIT }, (_, i) => {
             const id = session.asked[i]
-            return <i key={i} className={id ? `is-${displayStatus(graph, session, id)}` : i === session.asked.length ? 'now' : undefined} />
+            return <i key={i} className={id ? `is-${statusOf(session, id)}` : i === session.asked.length ? 'now' : undefined} />
           })}
         </div>
       }>
       <p className="last" aria-live="polite">
-        {last && status && <><StatusIcon status={status} /><span>{t(skillOf(last).title)}: {t(ui[status]).toLowerCase()}</span></>}
+        {last && status && status !== 'unknown' && <><StatusIcon status={status} /><span>{t(skillOf(last).title)}: {t(ui[status]).toLowerCase()}</span></>}
       </p>
     </QuestionPanel>
   )
@@ -42,7 +42,7 @@ export function RepeatPanel({ skillId }: { skillId: string }) {
   const { finishRepeat, repeats } = useApp()
   const q = questionOf(skillId)
   return (
-    <QuestionPanel title={t(ui.repeatTitle)} skillId={skillId}
+    <QuestionPanel title={t(ui.repeatTitle)} skillId={skillId} withSubject={Boolean(skillOf(skillId).subject)}
       question={repeats % 2 === 0 ? (q.again ?? q) : q} onAnswer={(correct) => finishRepeat(skillId, correct)} />
   )
 }
