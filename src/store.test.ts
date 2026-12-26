@@ -7,7 +7,7 @@ const app = () => useApp.getState()
 const quad = 'g8-solving-quadratic-equations'
 beforeEach(() => {
   useApp.persist.clearStorage()
-  useApp.setState({ passed: {}, lastPassed: {}, exams: {} })
+  useApp.setState({ goalId: null, session: null, drafts: {}, passed: {}, lastPassed: {}, exams: {} })
   app().setLang('ru')
   app().setStudent('amir-8b')
 })
@@ -56,6 +56,32 @@ test('a fresh domino check does not erase saved study progress', () => {
   app().playDomino('g8-mole-and-molar-mass')
   expect(app().passed).toEqual(passed)
   expect(app().session?.statuses).toEqual({})
+})
+
+test('an unfinished check resumes after switching student, visiting domino, or picking the same goal again', () => {
+  midCheck()
+  const next = currentSkill(app().session!)
+  const asked = app().session!.asked
+  app().setStudent('aidana-10a')
+  app().setStudent('amir-8b')
+  app().pickGoal(quad)
+  expect(app().session!.asked).toEqual(asked)
+  expect(currentSkill(app().session!)).toBe(next)
+  app().restoreRoute('me')
+  app().restoreRoute('amir-8b', quad)
+  expect(app().session!.asked).toEqual(asked)
+  expect(currentSkill(app().session!)).toBe(next)
+})
+
+test('opening the route from domino applies previously passed steps', () => {
+  const atoms = 'g7-atoms-molecules-and-elements'
+  const goal = 'g8-mole-and-molar-mass'
+  useApp.setState({ studentId: 'me', passed: { me: [atoms] } })
+  app().playDomino(goal)
+  while (currentSkill(app().session!)) app().answer(currentSkill(app().session!)!, null)
+  expect(route(graph, app().session!).steps[0]).toBe(atoms)
+  app().openRouteFromDomino()
+  expect(route(graph, app().session!).steps).not.toContain(atoms)
 })
 test('picking another goal starts clean', () => {
   midCheck()
