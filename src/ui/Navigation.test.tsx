@@ -53,6 +53,17 @@ test('repair and teacher report URLs reopen their screens', () => {
   expect(location.pathname).toBe(goalPath('amir-8b', goal))
 })
 
+test('browser back to a repair URL restores its profile from This is me', async () => {
+  history.replaceState(null, '', '/repair/amir-8b')
+  render(<App />)
+  fireEvent.click(screen.getByRole('link', { name: 'На главную' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Это я' }))
+  expect(useApp.getState().studentId).toBe('me')
+  await act(async () => { history.back() })
+  await waitFor(() => expect(screen.getByRole('heading', { name: /Реши: x²/ })).toBeTruthy())
+  expect(screen.getByRole('combobox', { name: 'Ученик' }).textContent).toContain('Амир')
+})
+
 test('student menu supports keyboard selection, Escape, and outside clicks', () => {
   history.replaceState(null, '', '/repair/amir-8b')
   render(<App />)
@@ -72,7 +83,8 @@ test('student menu supports keyboard selection, Escape, and outside clicks', () 
   expect(screen.queryByRole('listbox')).toBeNull()
 })
 
-test.each(['/nothing', '/learn/nobody/unknown', '/learn/amir-8b/unknown', '/repair/%ZZ'])('unknown path %s offers a way home', (path) => {
+test.each(['/nothing', '/learn/nobody/unknown', '/learn/amir-8b/unknown', '/repair/%ZZ', '/repair/me'])('unknown path %s offers a way home', (path) => {
+  useApp.getState().setStudent('me')
   history.replaceState(null, '', path)
   render(<App />)
   expect(screen.getByRole('alert').textContent).toContain('Страница не найдена')

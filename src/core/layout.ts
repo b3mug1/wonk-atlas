@@ -70,7 +70,9 @@ export function plan(ids: string[], edges: Edge[], onRoute: string[], grade: Gra
     return Array.from({ length: rows[e.from] - rows[e.to] - 1 }, (_, i) => {
       const row = rows[e.from] - 1 - i
       const next = points.findIndex((p) => p.y <= rowY[row])
-      const [a, b] = [points[next - 1], points[next]]
+      // Dagre's ranks and the displayed grade rows can fall outside the routed segment.
+      const b = next < 0 ? points.at(-1)! : points[next]
+      const a = next > 0 ? points[next - 1] : b
       const gap = at(a.y === b.y ? b.x : b.x + (a.x - b.x) * (rowY[row] - b.y) / (a.y - b.y), row)
       // Straight on while the gap between the cards allows it.
       const cards = ids.filter((id) => rows[id] === row).map((id) => place[id].x)

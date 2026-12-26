@@ -59,10 +59,10 @@ export function App({ errors = datasetErrors }: { errors?: string[] }) {
       </>
     )
   }
-  if (!valid) return <><Header /><main className="picker" role="alert"><h1>{t(ui.pageMissing)}</h1><a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }}>{t(ui.home)}</a></main></>
+  if (!valid) return <><Header shared /><main className="picker" role="alert"><h1>{t(ui.pageMissing)}</h1><a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }}>{t(ui.home)}</a></main></>
   if (page.kind === 'home') return <><Header /><GoalPicker returning={started} onRepair={() => { setStarted(true); navigate(repairPath(app.studentId)) }} /></>
   if ('studentId' in page && app.studentId !== page.studentId || 'goalId' in page && session?.goalId !== page.goalId) {
-    return <><Header /><main className="picker" aria-busy="true">{t(ui.loading)}</main></>
+    return <><Header shared /><main className="picker" aria-busy="true">{t(ui.loading)}</main></>
   }
   if (page.kind === 'start') return <><Header /><DominoView session={null} /></>
   if (page.kind === 'repair') return <><Header onExitRepair={() => navigate('/')} /><RepairView key={app.studentId} onRoute={app.pickGoal} /></>

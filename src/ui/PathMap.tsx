@@ -163,10 +163,10 @@ function Flow({ session, full, setFull, width, height }: MapProps & { width: num
   const fit = phone ? PHONE_FIT : FIT
   const shown = map.ids.join()
   useEffect(() => {
-    if (phone) return
+    if (phone || !width || !height) return
     const frame = requestAnimationFrame(() => void fitView({ ...FIT, duration: calm ? 0 : 400 }))
     return () => cancelAnimationFrame(frame)
-  }, [phone, shown, fitView, calm])
+  }, [phone, shown, width, height, fitView, calm])
 
   // Phones: the camera shows the whole way while the robot rides it, then comes back to the topic to start with.
   const opened = expanded.at(-1)
@@ -199,7 +199,7 @@ function Flow({ session, full, setFull, width, height }: MapProps & { width: num
     if (!phone) return
     const frame = requestAnimationFrame(() => latest.current())
     return () => cancelAnimationFrame(frame)
-  }, [phone, scene, width])
+  }, [phone, scene, width, height])
 
   useEffect(() => {
     if (!full) return
