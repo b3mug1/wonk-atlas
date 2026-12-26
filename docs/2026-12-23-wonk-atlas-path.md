@@ -112,7 +112,7 @@ export function validate(d: Dataset): string[];                  // пусто =
 | denom | Общий знаменатель | algfrac | 1/x + 1/(x + 1) | (2x + 1)/(x(x + 1)) | 2/(2x + 1); 1/(x(x + 1)) |
 | domain | Допустимые значения | subst, lineq | 5/(x − 3) не определено при | x = 3 | x = −3; x = 0 |
 | **rational** | Дробно-рациональные уравнения | denom, domain, quad | цель | | |
-| numline | Числовые промежутки | order | Число из (−2; 4] | 4 | −2; 5 |
+| numline | Числовые промежутки | neg | Число из (−2; 4] | 4 | −2; 5 |
 | linineq | Линейные неравенства | lineq, numline | −2x > 6 | x < −3 | x > −3; x < 3 |
 | signs | Метод интервалов | factor, numline | (x − 1)(x − 4) < 0 | (1; 4) | (−∞; 1) ∪ (4; +∞); [1; 4] |
 | **quadineq** | Квадратные неравенства | quad, signs, linineq | цель | | |
