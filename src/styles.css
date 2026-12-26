@@ -287,6 +287,14 @@ h1:focus, h2:focus { outline: none; }
 .topic .way .ai { margin: 2px 0 0; }
 
 /* The domino screen: the whole graph at night. */
+.domino-visual { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #1e1660; }
+.domino-visual > .night { flex: 1; }
+.domino-toolbar { display: flex; justify-content: flex-end; padding: 8px 12px; }
+.domino-toolbar button { padding: 6px 12px; font-size: 14px; background: #fff; color: #1e1660; }
+.domino-summary { display: grid; align-content: start; gap: 12px; flex: 1; min-height: 0; overflow: auto; padding: 20px clamp(16px, 4vw, 48px) 28px; background: var(--tint); }
+.domino-summary .by-subject { max-width: 560px; }
+.wave-total { display: grid; gap: 6px; }
+.wave-link { display: block; font-weight: 500; color: var(--primary-strong); }
 .night { position: relative; overflow: hidden; background: radial-gradient(120% 90% at 50% 38%, #33289e 0%, #1e1660 46%, #0f0a33 100%); color: #fff; touch-action: pan-y; }
 .night canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .night p { position: absolute; margin: 0; pointer-events: none; }
@@ -299,8 +307,10 @@ h1:focus, h2:focus { outline: none; }
 .night-count b { display: block; font: 800 clamp(34px, 4.4vw, 60px)/1 var(--display); color: var(--light); font-variant-numeric: tabular-nums; }
 :lang(kk) .night-count b { font-family: 'Onest Variable', 'Segoe UI', sans-serif; }
 .night-count.idle { font-size: 14px; padding: 8px 14px; border-radius: 999px; background: rgb(15 10 51 / 78%); }
-.night-tip { translate: -50% 16px; z-index: 3; width: max-content; max-width: 220px; padding: 8px 12px; border-radius: 10px; background: #fff; color: var(--ink); font-size: 14px; line-height: 1.3; font-weight: 600; box-shadow: 0 8px 24px rgb(0 0 0 / 35%); }
+.night-tip { translate: -50% 16px; z-index: 3; width: max-content; max-width: 220px; overflow-wrap: anywhere; padding: 8px 12px; border-radius: 10px; background: #fff; color: var(--ink); font-size: 14px; line-height: 1.3; font-weight: 600; box-shadow: 0 8px 24px rgb(0 0 0 / 35%); }
 .night-tip.above { translate: -50% calc(-100% - 16px); }
+.night-tip.right { translate: 0 -50%; }
+.night-tip.left { translate: -100% -50%; }
 .night-tip small { font-size: 12px; }
 .pusher { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
 .pusher .robot { position: absolute; width: 58px; left: -29px; bottom: 0; animation: none; overflow: visible; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 45%)); }
@@ -327,6 +337,8 @@ h1:focus, h2:focus { outline: none; }
 .domino-entry img { position: absolute; right: 12px; top: 0; width: auto; height: 100%; mask-image: linear-gradient(90deg, transparent, #000 12%); }
 
 @media (min-width: 1024px) {
+  /* «тақырып» is a long word: on a small laptop the number must not reach the robot. */
+  :lang(kk) .night-count b { font-size: clamp(34px, 5.9vw - 24px, 60px); }
   .picker { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
   .climb { grid-row: span 2; }
   #root:has(.work) { height: 100dvh; }
@@ -361,6 +373,8 @@ h1:focus, h2:focus { outline: none; }
   .work:has(.side.done) .map { height: clamp(280px, 56svh, 560px); }
   .map .node { cursor: pointer; }
   .night { height: clamp(250px, 42svh, 440px); }
+  .domino-visual > .night { flex: none; }
+  .domino-summary { overflow: visible; }
   .work:has(.side.done) .night { height: clamp(320px, 60svh, 620px); }
   .work:has(.choice) .night { height: clamp(200px, 30svh, 320px); }
   .night-grade b { font-size: 12px; }

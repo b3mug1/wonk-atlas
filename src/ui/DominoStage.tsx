@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { chainTo, waveFrom, type Whole } from '../core/domino'
-import { between, fanOut, frameAll, moveApart, project, REACH, SIDES, type Camera } from '../core/fan'
+import { between, fallen, fanOut, frameAll, frameWave, LIT, moveApart, project, REACH, rimOf, SIDES, type Camera } from '../core/fan'
 import { subjects, topicsCount, tr, ui } from '../i18n'
 import { useApp } from '../store'
 import { createScene, STRIDE, type Scene } from './dominoScene'
@@ -55,7 +55,7 @@ function litWay(tiles: Float32Array, tilesOfWave: Iterable<number>, way: number[
   const shown = tiles.slice()
   for (const i of tilesOfWave) {
     const at = i * STRIDE
-    if (way.includes(i)) { shown.set([1, 1, 1, 1.6], at + 5); shown[at + 10] = 0.7 } else {
+    if (way.includes(i)) { shown.set([1, 1, 1, 1.6], at + 5); shown[at + 10] = LIT } else {
       for (let k = 5; k < 8; k++) shown[at + k] *= 0.5
       shown[at + 8] = 0.3
     }
@@ -74,10 +74,11 @@ interface Props {
   target: number | null
   /** Changes when the wave has to run again. */
   run: number
+  onUnavailable(): void
 }
 
 /** The whole WONK graph as domino tiles. The topics that rely on the first one line up as a fan and fall. */
-export function DominoStage({ whole, asking, answered, root, target, run }: Props) {
+export function DominoStage({ whole, asking, answered, root, target, run, onUnavailable }: Props) {
   const t = useT()
   const lang = useApp((s) => s.lang)
   const phone = useIsPhone()
@@ -91,8 +92,6 @@ export function DominoStage({ whole, asking, answered, root, target, run }: Prop
   const played = useRef('')
   const words = useRef(lang)
   useEffect(() => { words.current = lang }, [lang])
-  /** Phones may drop the picture of a page in the background: it is drawn again when they give it back. */
-  const [restored, setRestored] = useState(0)
   const [pointed, setPointed] = useState<{ topic: number; x: number; y: number } | null>(null)
   const { topics } = whole
   // On a phone the panel lies over the last pixels of the stage.
@@ -104,8 +103,9 @@ export function DominoStage({ whole, asking, answered, root, target, run }: Prop
     if (root === null || !width) return null
     const wave = waveFrom(whole, root)
     const fan = fanOut(topics, wave.order, angle, { root, step: wave.step })
-    // The robot behind the first tile has to fit in too.
-    const camera = frameAll([...fan.spots.values(), { x: -1.4, z: 1.3 }], { left: phone ? 34 : 84, top: phone ? 88 : 62, right: width - (phone ? 14 : 48), bottom: floor - (phone ? 12 : 28) })
+    // At the left there is room for the grades, at the top for the names of the subjects: on a narrow stage they take two lines.
+    const top = phone ? (width < 380 ? 98 : 84) : width < 760 ? 58 : 36
+    const camera = frameWave(fan, { left: phone ? 28 : 80, top, right: width - (phone ? 8 : 20), bottom: floor - (phone ? 12 : 28) })
     let at = PUSH
     const rows = Array.from({ length: fan.rows + 1 }, (_, row) => (row ? at += wait(row) : at))
     return { wave, fan, camera, rows, end: at + FALL + 200 }
@@ -113,7 +113,16 @@ export function DominoStage({ whole, asking, answered, root, target, run }: Prop
 
   useEffect(() => {
     if (!width || !canvas.current) return
-    scene.current ??= createScene(canvas.current)
+    try {
+      scene.current ??= createScene(canvas.current)
+    } catch {
+      onUnavailable()
+      return
+    }
+    if (!scene.current) {
+      onUnavailable()
+      return
+    }
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     const key = `${root} ${run}`
     const again = show !== null && played.current === key
@@ -204,21 +213,18 @@ export function DominoStage({ whole, asking, answered, root, target, run }: Prop
     }
     tick()
     return () => cancelAnimationFrame(next)
-  }, [topics, theatre, show, root, target, run, asking, answered, width, height, floor, phone, restored])
+  }, [topics, theatre, show, root, target, run, asking, answered, width, height, floor, phone, onUnavailable])
   useEffect(() => {
     const drawn = canvas.current!
-    const lose = (e: Event) => { e.preventDefault(); scene.current = null }
-    const restore = () => setRestored((n) => n + 1)
+    const lose = () => { scene.current = null; onUnavailable() }
     drawn.addEventListener('webglcontextlost', lose)
-    drawn.addEventListener('webglcontextrestored', restore)
     return () => {
       drawn.removeEventListener('webglcontextlost', lose)
-      drawn.removeEventListener('webglcontextrestored', restore)
       scene.current?.free()
       scene.current = null
       now.current = null
     }
-  }, [])
+  }, [onUnavailable])
 
   /** Pointing at a topic lights the way the wave took to it. */
   const light = (topic: number | null) => {
@@ -248,17 +254,22 @@ export function DominoStage({ whole, asking, answered, root, target, run }: Prop
 
   const labels = show && (() => {
     const { fan, camera, wave } = show
-    const edge = Math.max(...[...fan.spots.values()].map((s) => Math.abs(s.turn)))
-    const corners = [...fan.spots].flatMap(([i, s]) => [0, 1, 2].map((lies) => ({
-      grade: i === root ? 0 : topics[i].grade,
-      ...project(camera, s.x + Math.sin(s.turn) * lies - Math.cos(s.turn) * 0.5, 0, s.z - Math.cos(s.turn) * lies - Math.sin(s.turn) * 0.5),
-    })))
-    const grades = fan.bands.map(({ grade }) => {
-      const { y } = corners.filter((c) => c.grade === grade).reduce((a, b) => (b.x < a.x ? b : a))
+    const corners = [...fan.spots].flatMap(([i, s]) => [0, 1, REACH].map((along) => {
+      const { x, z } = fallen(s, along, -0.5)
+      return { grade: i === root ? 0 : topics[i].grade, ...project(camera, x, 0, z) }
+    }))
+    const [tall, long] = phone ? [14, 22] : [19, 80]
+    const grades: { grade: number; x: number; y: number }[] = []
+    for (const { grade } of fan.bands) {
+      const own = corners.filter((c) => c.grade === grade).reduce((a, b) => (b.x < a.x ? b : a))
+      let { x, y } = own
       // The name stands clear of every tile at its height, not only of its own grade.
-      const x = Math.min(...corners.filter((c) => Math.abs(c.y - y) < (phone ? 9 : 20)).map((c) => c.x))
-      return { grade, x: x - (phone ? 5 : 10), y }
-    })
+      const clear = () => { x = Math.min(own.x, ...corners.filter((c) => Math.abs(c.y - y) < (phone ? 9 : 20)).map((c) => c.x)) - (phone ? 5 : 10) }
+      clear()
+      // Where the names of two grades would touch, the farther one goes up.
+      while (grades.some((g) => Math.abs(g.y - y) < tall && Math.abs(g.x - x) < long)) { y--; clear() }
+      grades.push({ grade, x, y })
+    }
     const last = fan.bands.at(-1)?.to ?? 0
     const names = SIDES.flatMap((subject) => {
       const own = wave.order.filter((i) => i !== root && topics[i].subject === subject)
@@ -269,18 +280,44 @@ export function DominoStage({ whole, asking, answered, root, target, run }: Prop
       return [{ subject, name: t(name), n: own.length, x: project(camera, (last + 2) * Math.sin(turn), 0, -(last + 2) * Math.cos(turn)).x, y: 0 }]
     })
     const wide = names.map((n) => widthOf(n.name, n.n, phone))
-    const { at, gap } = moveApart(names.map((n) => n.x), wide, phone ? 4 : 10, width - (phone ? 4 : 10))
+    const { at } = moveApart(names.map((n) => n.x), wide, phone ? 4 : 10, width - (phone ? 4 : 10))
     names.forEach((n, i) => { n.x = at[i] })
-    // Every name floats just above the tiles under it.
-    const rim = Array.from({ length: 41 }, (_, i) => (i / 20 - 1) * (edge + 0.04)).map((turn) => project(camera, (last + 2.1) * Math.sin(turn), 0.3, -(last + 2.1) * Math.cos(turn)))
+    // Every name floats just above the tiles under it, the lit ones too.
+    const rim = rimOf(fan).map(({ x, up, z }) => project(camera, x, up, z))
     names.forEach((n, i) => {
       const under = rim.filter((p) => Math.abs(p.x - n.x) < wide[i] / 2 + 12)
       n.y = Math.min(...(under.length ? under : rim).map((p) => p.y)) - 8
-      // On the narrowest phones there is no room for a clear gap: every second name goes one line up.
-      if (gap < 8 && i % 2) n.y -= 14
+    })
+    // Where they do not fit in one line, every second name goes up until it is clear of its neighbours.
+    names.forEach((n, i) => {
+      if (i % 2) while ([i - 1, i + 1].some((k) => names[k] && Math.abs(names[k].x - n.x) < (wide[k] + wide[i]) / 2 + 6 && Math.abs(names[k].y - n.y) < (phone ? 15 : 20))) n.y--
     })
     return { grades, names }
   })()
+
+  /** Near the first tile the tip stands beside the topic, so that it covers neither that tile nor the robot. */
+  const tip = pointed && (() => {
+    const { x, y, topic } = pointed, left = Math.min(Math.max(x, 112), width - 112)
+    if (!show || topic === root || y + 96 < project(show.camera, 0, 0.5, -REACH).y) return { side: y > height - 110 ? 'above' : '', left, top: y }
+    const first = project(show.camera, 0, 0, 0), robot = project(show.camera, -1.2, 0, 0.8), away = first.scale * 0.55 + 8
+    const sides = [{ side: 'right', left: x + away, room: width - x - away - 8 }, { side: 'left', left: x - away, room: x - away - 8 }]
+    // The side away from the first tile comes first. At the left the tip must not reach down to the robot.
+    if (x < first.x - 4) sides.reverse()
+    const beside = sides.find(({ side, room }) => room >= 144 && (side === 'right' ? x > first.x - 4 : y + 52 < robot.y - robot.scale * 1.5))
+    if (beside) return { side: beside.side, left: beside.left, top: y, maxWidth: Math.min(220, beside.room) }
+    // Above the topic if there is room under the count, else below it.
+    const above = y - first.scale * 0.9
+    return above > 150 ? { side: 'above', left, top: above } : { side: '', left, top: y }
+  })()
+
+  // A name that the tip or the count would cover in part is not shown.
+  useEffect(() => {
+    const over = [...box.current!.querySelectorAll('.night-tip, .night-count')].map((e) => e.getBoundingClientRect())
+    for (const name of box.current!.querySelectorAll<HTMLElement>('.night-labels p')) {
+      const { left, right, top, bottom } = name.getBoundingClientRect()
+      name.style.visibility = over.some((o) => left < o.right && o.left < right && top < o.bottom && o.top < bottom) ? 'hidden' : ''
+    }
+  })
 
   return (
     <div className="night" ref={box} onPointerMove={point} onPointerDown={point} onPointerLeave={(e) => { if (e.pointerType === 'mouse') choose(null) }}>
@@ -296,8 +333,8 @@ export function DominoStage({ whole, asking, answered, root, target, run }: Prop
         {show
           ? <p className="night-count" aria-hidden="true"><b ref={count}>{topicsCount(show.wave.order.length - 1, lang)}</b> {t(ui.inWave)}</p>
           : <p className="night-count idle">{t(ui.inGraph).replace('{n}', topicsCount(topics.length, lang))} {t(ui.eachTile)}</p>}
-        {pointed && (
-          <p className={pointed.y > height - 110 ? 'night-tip above' : 'night-tip'} style={{ left: Math.min(Math.max(pointed.x, 112), width - 112), top: pointed.y }}>
+        {pointed && tip && (
+          <p className={`night-tip ${tip.side}`} style={{ left: tip.left, top: tip.top, maxWidth: tip.maxWidth }}>
             {tr(topics[pointed.topic].title, lang)}<small>{topics[pointed.topic].grade}{t(ui.grade)}</small>
           </p>
         )}
