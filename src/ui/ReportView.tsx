@@ -6,7 +6,7 @@ import { planOf } from '../core/plan'
 import { reportOf } from '../core/report'
 import { dataset } from '../data/dataset'
 import { ui } from '../i18n'
-import { graph, skillOf, useApp } from '../store'
+import { graph, skillOf, uncheckedUnder, useApp } from '../store'
 import { useDay, useFocusOn, useT } from './hooks'
 import { Logo } from './Logo'
 
@@ -26,7 +26,7 @@ export function ReportView({ report, shared = false }: { report: Snapshot; share
   const plan = exam && steps.length ? planOf(steps, report.start, exam) : null
   const { works, answers, unchecked } = reportOf(graph, session, student.statuses)
   const name = (id: string) => t(skillOf(id).title)
-  const also = skillOf(session.goalId).also ?? []
+  const also = uncheckedUnder(session.goalId)
 
   const blocks = [
     { title: ui.reportRoute, ordered: true, items: steps.map((id) => name(id) + (plan?.dates[id] ? ` (${day(plan.dates[id])})` : '')) },
@@ -35,7 +35,7 @@ export function ReportView({ report, shared = false }: { report: Snapshot; share
       return `${name(id)}: ${t(ui[status as Exclude<typeof status, 'unknown'>]).toLowerCase()}${proof ? `. ${t(proof)}` : ''}`
     }) },
     { title: ui.byAnswers, items: answers.map(({ id, right }) => `${name(id)}: ${t(right ? ui.answered : ui.wrong).toLowerCase()}`) },
-    { title: ui.notChecked, items: [...unchecked.map(name), ...also.map(t)] },
+    { title: ui.notChecked, items: [...unchecked.map(name), ...also.map((a) => `${t(a.title)} (${a.grade}${t(ui.grade)})`)] },
   ].filter((b) => b.items.length > 0)
   const title = student.self ? t(ui.myReport) : `${t(student.name)}, ${student.grade}${t(ui.grade)}`
   const goal = `${t(ui.reportGoal)}: ${name(session.goalId)}`

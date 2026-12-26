@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { answer, checkMore, completeStep, route, startSession, type Session } from './core/diagnosis'
+import { answer, checkMore, completeStep, route, startSession, statusOf, type Session } from './core/diagnosis'
 import { addDays, planOf, today } from './core/plan'
-import { buildGraph } from './core/graph'
+import { buildGraph, subjectPrereqs } from './core/graph'
 import type { Lang, Status } from './core/types'
 import { dataset } from './data/dataset'
 import { repairs } from './data/repairs'
@@ -14,9 +14,23 @@ export const isProposed = (from: string, to?: string) =>
   dataset.edges.some((e) => e.from === from && e.to === to && e.proposed)
 /** The worked example exists only for some students. */
 export const hasRepair = (studentId: string) => repairs.some((r) => r.studentId === studentId)
-/** The app asks only about maths: a topic of another subject has no question. */
-export const hasQuestion = (id: string) => dataset.questions.some((q) => q.skillId === id)
 export const skillOf = (id: string) => dataset.skills.find((s) => s.id === id)!
+/** Additional prerequisites that are outside the subject check. */
+export const uncheckedUnder = (goalId: string) => {
+  const subject = graph.subject(goalId)
+  if (subject === 'math') return []
+  const own = new Set([goalId])
+  for (const id of own) subjectPrereqs(graph, id).forEach((p) => own.add(p))
+  const outside = [...own].flatMap((id) => graph.prereqs(id).filter((p) => graph.subject(p) !== subject))
+  const all = [
+    ...[...own].flatMap((id) => skillOf(id).also ?? []),
+    ...outside.flatMap((id) => {
+      const { title, grade } = skillOf(id)
+      return grade === undefined ? [] : [{ title, grade }]
+    }),
+  ]
+  return all.filter((a, i) => all.findIndex((b) => b.title.ru === a.title.ru && b.grade === a.grade) === i)
+}
 
 export interface Shift { x: number; y: number }
 
@@ -98,6 +112,18 @@ const honest = (statuses: Record<string, Status>, studentId: string) => {
 const realShifts = (moved: AppState['moved'] = {}) =>
   Object.fromEntries(Object.entries(moved).filter(([, by]) => Number.isFinite(by?.x) && Number.isFinite(by?.y)))
 
+/** Bring saved checks that mixed subjects into line with the current question selection. */
+function restoreCheck(check: Session, studentId: string): Session {
+  const session = { ...check, statuses: honest(check.statuses, studentId) }
+  const { goalId } = session
+  const subject = graph.subject(goalId)
+  if (subject === 'math') return session
+  const own = (id: string) => graph.subject(id) === subject
+  const queue = session.queue.filter(own)
+  if (statusOf(session, goalId) === 'unknown' && !queue.includes(goalId)) queue.unshift(goalId)
+  return { ...session, queue, asked: session.asked.filter(own) }
+}
+
 export const useApp = create<AppState>()(persist((set, get) => ({
   lang: 'ru',
   studentId: dataset.students[0]?.id ?? '',
@@ -143,7 +169,7 @@ export const useApp = create<AppState>()(persist((set, get) => ({
   startRepeat: () =>
     set((s) => {
       const step = s.session && route(graph, s.session).steps[0]
-      return step && hasQuestion(step) ? { repeating: step, outcome: null, selected: null, explaining: false } : s
+      return step ? { repeating: step, outcome: null, selected: null, explaining: false } : s
     }),
   finishRepeat: (skillId, passed) =>
     set((s) => {
@@ -182,7 +208,7 @@ export const useApp = create<AppState>()(persist((set, get) => ({
       passed: s.passed ?? {},
       exams: s.exams ?? {},
       lastPassed: s.lastPassed ?? {},
-      ...(fits ? { session: { ...check, statuses: honest(check.statuses, s.studentId!) }, goalId: check.goalId, moved: realShifts(s.moved) } : {}),
+      ...(fits ? { session: restoreCheck(check, s.studentId!), goalId: check.goalId, moved: realShifts(s.moved) } : {}),
     }
   },
 }))
