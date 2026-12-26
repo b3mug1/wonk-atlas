@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { answer, currentSkill, route, startSession } from '../core/diagnosis'
+import { answer, currentSkill, LIMIT, route, startSession } from '../core/diagnosis'
 import { buildGraph } from '../core/graph'
 import { mapOf } from '../core/map'
 import type { Dataset } from '../core/types'
@@ -10,11 +10,15 @@ import { validate } from './validate'
 
 const l = { ru: 'а', kk: 'ә' }
 const g = buildGraph(dataset)
+const skill = (id: string) => dataset.skills.find((s) => s.id === id)!
 const student = (name: string) => dataset.students.find((s) => s.name.ru === name)!
 
 test('WONK slice is valid', () => {
   expect(validate(dataset)).toEqual([])
-  expect(dataset.skills.filter((s) => !s.subject)).toHaveLength(50)
+  const of = (subject?: string) => dataset.skills.filter((s) => s.subject === subject).length
+  expect([of(), of('chemistry'), of('physics')]).toEqual([50, 3, 8])
+  // Every topic can be asked about, the goals too: a repeat question closes the route.
+  expect(dataset.questions.map((q) => q.skillId)).toEqual(dataset.skills.map((s) => s.id))
   expect(dataset.questions.every((q) => q.again)).toBe(true)
 })
 test('correct answers are not always in the same place', () => {
@@ -58,7 +62,8 @@ test('every student can finish every goal, and the map stays readable on a 1366x
     while (currentSkill(s)) s = answer(g, s, currentSkill(s)!, correct)
     const { steps } = route(g, s)
     const { ids, place } = mapOf(g, dataset.edges, s, [])
-    expect(steps.at(-1)).toBe(goal)
+    if (correct && skill(goal).subject) expect(steps).toEqual([])
+    else expect(steps.at(-1)).toBe(goal)
     expect(ids).toEqual(expect.arrayContaining(steps))
     const p = Object.values(place)
     const size = (axis: 'x' | 'y', card: number) =>
@@ -142,27 +147,53 @@ test('a gap confirmed by works never disappears behind a topic that was not chec
   expect(r.steps[0]).toBe('g5-fraction-multiplication-division')
   expect(visibleIds(graph, s, [])).toEqual(expect.arrayContaining([...r.steps, ...r.via]))
 })
-test('a topic of another subject can only be a goal, and names what stays unchecked', () => {
-  const outside = dataset.skills.filter((s) => s.subject)
-  expect(outside.map((s) => s.subject)).toEqual(['chemistry', 'physics', 'physics'])
-  for (const s of outside) {
-    expect(g.unlocks(s.id)).toEqual([])
-    expect(s.also!.length).toBeGreaterThan(0)
-    expect(startGoals).toContain(s.id)
+test('chemistry and physics checks start with the goal and stay in its subject', () => {
+  const goals = startGoals.filter((id) => skill(id).subject)
+  expect(goals).toEqual(['g8-mole-and-molar-mass', 'g8-lenses-images', 'g10-projectile-motion'])
+  for (const goal of goals) {
+    const { queue } = startSession(g, goal, {})
+    expect(queue[0], goal).toBe(goal)
+    expect(queue.every((id) => skill(id).subject === skill(goal).subject), goal).toBe(true)
+    expect(queue.length).toBeLessThanOrEqual(LIMIT)
+    // What carries more of the graph is asked first, so a foundation never comes after what stands on it.
+    const weight = queue.slice(1).map((id) => skill(id).dependents!)
+    expect(weight, goal).toEqual([...weight].sort((x, y) => y - x))
   }
   expect(student('Это я').goals).toEqual(expect.arrayContaining(startGoals))
 })
+test('what lies under chemistry and physics and is not asked about is named with its grade', () => {
+  const under = (id: string) => (skill(id).also ?? []).map((a) => `${a.title.ru}, ${a.grade}`)
+  // Everything the goal itself relies on is asked about now, so the names are one step lower.
+  expect(under('g8-mole-and-molar-mass')).toEqual([])
+  expect(under('g7-atoms-molecules-and-elements')).toEqual(['Элементы, соединения и смеси, 7'])
+  expect(under('g7-relative-formula-mass')).toEqual(['Составление формул по валентности, 7', 'Относительная атомная масса, 7'])
+})
+test('right answers in chemistry and physics agree with the formulas', () => {
+  const right = (id: string) => {
+    const q = dataset.questions.find((x) => x.skillId === id)!
+    return [q, q.again!].map((v) => v.options[v.correct].ru)
+  }
+  const deg = Math.PI / 180
+  expect(right('g7-relative-formula-mass')).toEqual([String(2 * 1 + 16), String(12 + 2 * 16)])
+  expect(right('g8-mole-and-molar-mass')).toEqual([`${36 / 18} моль`, `${3 * 44} г`])
+  expect(right('g8-lenses-images')).toEqual([`${Math.round(1 / (1 / 10 - 1 / 30))} см`, String(6 / 2)])
+  expect(right('g9-motion-and-vectors')).toEqual([`${5 + 2} м/с`, `${Math.hypot(3, 4)} км`])
+  expect(right('g10-accelerated-motion')).toEqual([`${2 * 4 ** 2 / 2} м`, `${(20 - 10) / 5} м/с²`])
+  expect(right('g9-horizontal-projectile')[1]).toBe(`${Math.sqrt(2 * 20 / 10)} с`)
+  expect(right('g10-gravitation')).toEqual([`Уменьшилась в ${2 ** 2} раза`, 'Увеличилась в 3 раза'])
+  expect(right('g10-projectile-motion')).toEqual([`${30 ** 2 / (2 * 10)} м`, `${Math.round(20 * Math.sin(30 * deg))} м/с`])
+})
 test('links suggested by AI keep their mark', () => {
-  // The maths part. Links to other subjects are counted apart: experts have confirmed none of them.
-  const outside = dataset.skills.filter((s) => s.subject).map((s) => s.id)
-  const [maths, others] = [false, true].map((other) => dataset.edges.filter((e) => outside.includes(e.to) === other))
+  // The maths part. Links of other subjects are counted apart: experts have confirmed none of them.
+  const [maths, others] = [false, true].map((other) => dataset.edges.filter((e) => Boolean(skill(e.to).subject) === other))
   expect([maths.length, maths.filter((e) => e.proposed).length]).toEqual([100, 68])
   expect(others.map((e) => [e.from, e.to, e.proposed])).toEqual(expect.arrayContaining([
     ['g6-proportions', 'g8-mole-and-molar-mass', true],
     ['g6-proportions', 'g8-lenses-images', true],
     ['g8-trigonometric-ratios', 'g10-projectile-motion', true],
   ]))
-  expect(others).toHaveLength(3)
+  expect(others).toHaveLength(12)
+  expect(others.every((e) => e.proposed)).toBe(true)
   const link = (from: string, to: string) => dataset.edges.find((e) => e.from === from && e.to === to)
   expect(link('g7-special-products', 'g7-factorization')?.proposed).toBe(true)
   expect(link('g7-special-products', 'g8-quadratic-trinomials')?.proposed).toBe(false)

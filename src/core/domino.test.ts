@@ -46,14 +46,20 @@ test('without gaps the first tile is the strongest topic the answers confirm', (
   expect(asked).toContain(id)
   expect(weight(id)).toBe(Math.max(...asked.map(weight)))
 })
-test('the check that starts from the home page always ends in a big wave, whatever the answers are', () => {
+test('the check that starts from maths always ends in a big wave, and any wave reaches the topic that was picked', async () => {
   const real = buildGraph(dataset)
+  const whole = await loadWhole()
   const me = dataset.students.find((s) => s.self)!
-  const size = (id: string) => dataset.skills.find((s) => s.id === id)!.dependents!
+  const skill = (id: string) => dataset.skills.find((s) => s.id === id)!
+  const place = (id: string) => whole.topics.findIndex((t) => t.id === `${skill(id).subject ?? 'math'}/${id}`)
   expect(startGoals[0]).toBe(SELF_GOAL)
   for (const goal of startGoals) for (let n = 0; n < 32; n++) {
     let s = startSession(real, goal, me.statuses)
     for (let i = 0; currentSkill(s); i++) s = answer(real, s, currentSkill(s)!, Boolean(n >> i & 1))
-    expect(size(firstTile(real, s, size).id), `${goal} ${n}`).toBeGreaterThan(75)
+    const first = firstTile(real, s, (id) => skill(id).dependents!).id
+    if (goal === SELF_GOAL) expect(first, `${goal} ${n}`).not.toBe(goal)
+    expect(real.subject(first)).toBe(real.subject(goal))
+    expect(waveFrom(whole, place(first)).step.has(place(goal)), `${goal} ${n}`).toBe(true)
+    if (goal === SELF_GOAL) expect(skill(first).dependents, `${n}`).toBeGreaterThan(75)
   }
 })

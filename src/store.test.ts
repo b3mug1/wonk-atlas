@@ -117,3 +117,24 @@ test('a check saved before right answers got their own status is not shown as ma
   expect(app().session!.statuses[asked]).toBe('answered')
   expect(app().session!.statuses['g8-square-roots']).toBe('mastered')
 })
+
+test('a saved chemistry check resumes in chemistry when its next old question was maths', async () => {
+  const goalId = 'g8-mole-and-molar-mass'
+  const atoms = 'g7-atoms-molecules-and-elements'
+  const mass = 'g7-relative-formula-mass'
+  const maths = 'g6-proportions'
+  localStorage.setItem('wonk-atlas', JSON.stringify({ version: 1, state: {
+    studentId: 'me', goalId, session: {
+      goalId, statuses: { [atoms]: 'answered', [mass]: 'gap', [maths]: 'gap' },
+      queue: ['g6-ratios'], asked: [atoms, mass, maths],
+    },
+  } }))
+  await useApp.persist.rehydrate()
+  const restored = app().session!
+  expect(restored.asked).toEqual([atoms, mass])
+  expect(restored.statuses[atoms]).toBe('answered')
+  expect(currentSkill(restored)).toBe(goalId)
+  app().answer(goalId, false)
+  expect(currentSkill(app().session!)).toBeNull()
+  expect(steps()).toEqual([mass, goalId])
+})
