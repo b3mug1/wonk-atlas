@@ -2,6 +2,8 @@ import type { Topic } from './domino'
 
 /** Everything here is measured in tile widths: a tile is 1 wide and 2 high. */
 export const REACH = 2
+/** How far a lit tile rises above the others. */
+export const LIT = 0.7
 const SPACE = 1.24, ROW = 1.5, BREAK = 0.4
 /** Without a first tile the rows start this far from the tip, like the seats of a theatre. */
 const STAGE = 9
@@ -87,8 +89,29 @@ export const between = (a: Camera, b: Camera, p: number): Camera => {
   }
 }
 
-/** The camera that shows all the tiles as large as the box allows. */
-export function frameAll(spots: { x: number; z: number }[], box: { left: number; top: number; right: number; bottom: number }): Camera {
+/** A point of a tile that has fallen: `along` from its foot to its far end, `side` from its middle to its edge. */
+export const fallen = ({ x, z, turn }: Spot, along: number, side: number) => ({
+  x: x + Math.sin(turn) * along + Math.cos(turn) * side,
+  z: z - Math.cos(turn) * along + Math.sin(turn) * side,
+})
+
+/** The line over the far end of the last row, lit or not: the names of the subjects float above it. */
+export function rimOf({ spots, bands }: Fan) {
+  const edge = Math.max(...[...spots.values()].map((s) => Math.abs(s.turn))) + 0.04, radius = (bands.at(-1)?.to ?? 0) + REACH + 0.1
+  return Array.from({ length: 41 }, (_, i) => (i / 20 - 1) * edge).map((turn) => ({ x: radius * Math.sin(turn), z: -radius * Math.cos(turn), up: LIT + 0.45 }))
+}
+
+/** The camera for a wave: the tiles fit in both before and after they fall, and so does the robot behind the first one. */
+export function frameWave(fan: Fan, box: Box): Camera {
+  const spots = [...fan.spots.values()]
+  const lying = spots.flatMap((s) => [-0.5, 0.5].map((side) => ({ ...fallen(s, REACH, side), up: 0 })))
+  return frameAll([...spots, ...lying, ...rimOf(fan), { x: -1.4, z: 1.3 }], box)
+}
+
+export interface Box { left: number; top: number; right: number; bottom: number }
+
+/** The camera that shows all the tiles as large as the box allows. `up` is the height that has to fit in, a standing tile if not given. */
+export function frameAll(spots: { x: number; z: number; up?: number }[], box: Box): Camera {
   const xs = spots.map((s) => s.x), zs = spots.map((s) => s.z)
   const x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2
   const far = 6 + 1.7 * Math.max(...xs.map((v) => Math.abs(v - x)), ...zs.map((v) => Math.abs(v - z)))
@@ -97,7 +120,7 @@ export function frameAll(spots: { x: number; z: number }[], box: { left: number;
   const views: Camera[] = []
   for (let pitch = 0.55; pitch <= 1.06; pitch += 0.05) {
     const flat = { x, z, far, pitch, scale: 1, left: 0, top: 0 }
-    const points = spots.flatMap((s) => [project(flat, s.x, 0, s.z), project(flat, s.x, REACH, s.z)])
+    const points = spots.flatMap((s) => [project(flat, s.x, 0, s.z), project(flat, s.x, s.up ?? REACH, s.z)])
     const side = [Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.x))]
     const rise = [Math.min(...points.map((p) => p.y)), Math.max(...points.map((p) => p.y))]
     // A few tiles alone must not grow over the whole screen.

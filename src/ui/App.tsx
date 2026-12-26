@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { currentSkill } from '../core/diagnosis'
 import { isReportLink, readLink } from '../core/link'
 import { today } from '../core/plan'
@@ -39,7 +39,8 @@ export function App({ errors = datasetErrors }: { errors?: string[] }) {
   const [started, setStarted] = useState(false)
   const [wide, setWide] = useState(false)
   if (session && !started) setStarted(true)
-  useEffect(() => { document.documentElement.lang = lang }, [lang])
+  // Before anything is measured: Kazakh numbers have a font of their own.
+  useLayoutEffect(() => { document.documentElement.lang = lang }, [lang])
 
   if (errors.length) {
     return (

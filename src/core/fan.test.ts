@@ -2,10 +2,17 @@ import { expect, test } from 'vitest'
 import { dataset } from '../data/dataset'
 import { loadWhole } from '../data/wholeGraph'
 import { waveFrom } from './domino'
-import { fanOut, frameAll, moveApart, project, REACH } from './fan'
+import { fallen, fanOut, frameAll, frameWave, moveApart, project, REACH, rimOf, type Box } from './fan'
 
 const wide = 1.7, narrow = 1.2
 const roots = ['g6-add-rational-numbers', 'g8-square-roots', 'g5-fraction-meaning-and-types', 'g10-trig-equations-basic']
+
+function inside(points: { x: number; y: number }[], box: Box, tag: string) {
+  expect(Math.min(...points.map((p) => p.x)), tag).toBeGreaterThanOrEqual(box.left - 0.01)
+  expect(Math.max(...points.map((p) => p.x)), tag).toBeLessThanOrEqual(box.right + 0.01)
+  expect(Math.min(...points.map((p) => p.y)), tag).toBeGreaterThanOrEqual(box.top - 0.01)
+  expect(Math.max(...points.map((p) => p.y)), tag).toBeLessThanOrEqual(box.bottom + 0.01)
+}
 
 test('the whole graph stands in rows, earlier grades in front, and no tile touches another', async () => {
   const { topics } = await loadWhole()
@@ -26,9 +33,9 @@ test('a wave is a fan: the first tile at the tip, and every row can reach the ne
     expect(spots.get(root)).toMatchObject({ x: 0, row: 0 })
     const radius = new Map([...spots.values()].map((s) => [s.row, Math.hypot(s.x, s.z)]))
     for (let row = 1; row <= rows; row++) expect(radius.get(row)! - radius.get(row - 1)!, `${id} ${row}`).toBeLessThan(REACH)
-    for (const a of order) for (const b of order) {
-      if (whole.topics[a].grade < whole.topics[b].grade) expect(spots.get(a)!.row).toBeLessThan(spots.get(b)!.row)
-    }
+    const rowsOf = (grade: number) => order.filter((i) => whole.topics[i].grade === grade).map((i) => spots.get(i)!.row)
+    const grades = [...new Set(order.map((i) => whole.topics[i].grade))].sort((a, b) => a - b)
+    grades.slice(1).forEach((grade, i) => expect(Math.max(...rowsOf(grades[i])), `${id} ${grade}`).toBeLessThan(Math.min(...rowsOf(grade))))
   }
 })
 test('topics of one subject stand together', async () => {
@@ -42,18 +49,25 @@ test('topics of one subject stand together', async () => {
 test('the camera shows the whole wave and keeps the margins', async () => {
   const whole = await loadWhole()
   for (const s of dataset.skills) for (const [w, h, angle] of [[1006, 700, wide], [390, 400, narrow], [320, 300, narrow]]) {
-    const root = whole.topics.findIndex((t) => t.id === `math/${s.id}`)
+    const root = whole.topics.findIndex((t) => t.id === `${s.subject ?? 'math'}/${s.id}`)
+    expect(root, s.id).toBeGreaterThanOrEqual(0)
     const { order, step } = waveFrom(whole, root)
     const { spots } = fanOut(whole.topics, order, angle, { root, step })
     const box = { left: 40, top: 40, right: w - 20, bottom: h - 20 }
     const camera = frameAll([...spots.values()], box)
-    for (const { x, z } of spots.values()) for (const y of [0, 2]) {
-      const p = project(camera, x, y, z)
-      expect(p.x).toBeGreaterThanOrEqual(box.left - 0.01)
-      expect(p.x).toBeLessThanOrEqual(box.right + 0.01)
-      expect(p.y).toBeGreaterThanOrEqual(box.top - 0.01)
-      expect(p.y).toBeLessThanOrEqual(box.bottom + 0.01)
-    }
+    inside([...spots.values()].flatMap(({ x, z }) => [0, REACH].map((y) => project(camera, x, y, z))), box, `${s.id} ${w}`)
+  }
+})
+test('a fallen wave and the names above it stay inside the box', async () => {
+  const whole = await loadWhole()
+  for (const s of dataset.skills) for (const [w, h, angle] of [[1006, 700, wide], [390, 460, narrow], [320, 330, narrow]]) {
+    const root = whole.topics.findIndex((t) => t.id === `${s.subject ?? 'math'}/${s.id}`)
+    const { order, step } = waveFrom(whole, root)
+    const fan = fanOut(whole.topics, order, angle, { root, step })
+    const box = { left: 28, top: 84, right: w - 8, bottom: h - 12 }
+    const camera = frameWave(fan, box)
+    const lying = [...fan.spots.values()].flatMap((spot) => [-0.5, 0.5].map((side) => fallen(spot, REACH, side))).map(({ x, z }) => project(camera, x, 0, z))
+    inside([...lying, ...rimOf(fan).map(({ x, up, z }) => project(camera, x, up, z))], box, `${s.id} ${w}`)
   }
 })
 test('names keep their order, stay inside and leave a gap between each other', () => {
