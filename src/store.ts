@@ -149,9 +149,10 @@ const withPassed = (session: Session, studentId: string, passed: AppState['passe
   }
 }
 const stashDraft = (s: Pick<AppState, 'studentId' | 'session' | 'drafts'>): Record<string, Session> => {
-  if (!s.session || s.session.asked.length === 0) return s.drafts
-  if (pageAt(location.pathname).kind === 'domino') return s.drafts
-  return { ...s.drafts, [draftKey(s.studentId, s.session.goalId)]: s.session }
+  const check = s.session
+  // Only a check nobody has answered yet can be dropped. «Проверить ещё» empties `asked`, not the attempts.
+  if (!check || !(check.asked.length || check.checkAttempts?.length || check.repeatAttempts?.length)) return s.drafts
+  return { ...s.drafts, [draftKey(s.studentId, check.goalId)]: check }
 }
 const dropDraftsOf = (drafts: Record<string, Session>, studentId: string): Record<string, Session> => {
   const prefix = `${studentId}:`

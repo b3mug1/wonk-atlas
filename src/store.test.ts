@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, test } from 'vitest'
 import { currentSkill, route } from './core/diagnosis'
+import { dominoPath, goalPath } from './core/navigation'
 import { graph, useApp } from './store'
 
 const app = () => useApp.getState()
@@ -189,4 +190,29 @@ test('a saved chemistry check resumes in chemistry when its next old question wa
   app().answer(goalId, false)
   expect(currentSkill(app().session!)).toBeNull()
   expect(steps()).toEqual([mass, goalId])
+})
+
+test('a second round is kept when the student leaves before its first answer', () => {
+  app().pickGoal(quad)
+  while (currentSkill(app().session!)) app().answer(currentSkill(app().session!)!, null)
+  app().checkMore()
+  const before = app().session!
+  app().setStudent('aidana-10a')
+  app().setStudent('amir-8b')
+  app().pickGoal(quad)
+  expect(app().session).toEqual(before)
+})
+
+test('a check is kept when the browser history opens a domino address of another topic', () => {
+  const mole = 'g8-mole-and-molar-mass'
+  const open = (path: string, studentId: string, goalId: string) => {
+    history.replaceState(null, '', path)
+    app().restoreRoute(studentId, goalId)
+  }
+  midCheck()
+  const before = app().session!.asked
+  open(dominoPath('me', mole), 'me', mole)
+  open(goalPath('amir-8b', quad), 'amir-8b', quad)
+  expect(app().session!.asked).toEqual(before)
+  history.replaceState(null, '', '/')
 })
