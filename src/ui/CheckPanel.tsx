@@ -16,6 +16,7 @@ export function CheckPanel({ session, skillId }: { session: Session; skillId: st
   const last = session.asked.at(-1)
   const goal = skillOf(session.goalId)
   const status = last && statusOf(session, last)
+  const skipped = session.checkAttempts?.at(-1)?.correct === null
   return (
     <QuestionPanel title={`${t(ui.question).replace('{n}', String(session.asked.length + 1))}, ${t(ui.atMost)}`}
       skillId={skillId} question={questionOf(skillId)} withSubject={Boolean(goal.subject)}
@@ -30,7 +31,7 @@ export function CheckPanel({ session, skillId }: { session: Session; skillId: st
         </div>
       }>
       <p className="last" aria-live="polite">
-        {last && status && status !== 'unknown' && <><StatusIcon status={status} /><span>{t(skillOf(last).title)}: {t(ui[status]).toLowerCase()}</span></>}
+        {last && status && status !== 'unknown' && <><StatusIcon status={skipped ? 'check' : status} /><span>{t(skillOf(last).title)}: {t(skipped ? ui.unanswered : ui[status]).toLowerCase()}</span></>}
       </p>
     </QuestionPanel>
   )

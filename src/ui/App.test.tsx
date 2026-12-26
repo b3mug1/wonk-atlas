@@ -54,14 +54,15 @@ test('an assumed topic is asked about, and the student is told why', () => {
   expect(asking()).toBe('g6-rational-expressions')
   expect(screen.getByText(/Это пока предположение/)).toBeTruthy()
 })
-test('one step a day: a repeat question opens the next step', () => {
+test('a repeat question opens the next step without waiting until tomorrow', () => {
   render(<App />)
   click(/^Решение квадратных уравнений/)
   finishCheck()
   click('Проверить себя')
   click('4x² + 20x + 25')
-  expect(screen.getByRole('status').textContent).toContain('Завтра: Разложение')
+  expect(screen.getByRole('status').textContent).toContain('Следующий шаг: Разложение')
   expect(steps()[0]).toBe('Разложение выражений на множители')
+  expect(button('Проверить себя')).toBeTruthy()
 })
 test('a failed repeat question does not scold and keeps the step', () => {
   render(<App />)
@@ -69,7 +70,7 @@ test('a failed repeat question does not scold and keeps the step', () => {
   finishCheck()
   click('Проверить себя')
   click(/^Не знаю/)
-  expect(screen.getByRole('status').textContent).toContain('Пока не получилось')
+  expect(screen.getByRole('status').textContent).toContain('Вопрос остался без ответа')
   expect(steps()[0]).toBe('Формулы сокращённого умножения')
   click('Проверить себя') // the other question this time
   expect(screen.getByRole('heading', { name: /\(a/ })).toBeTruthy()
@@ -224,7 +225,7 @@ test('the next topic is not named twice when nothing else came closer', () => {
     act(() => useApp.getState().finishRepeat(passed, true))
   }
   const text = screen.getByRole('status').textContent!
-  expect(text).toContain('Завтра: Квадратный трёхчлен')
+  expect(text).toContain('Следующий шаг: Квадратный трёхчлен')
   expect(text).not.toContain('Ближе стало')
 })
 const toRoute = () => {
@@ -280,7 +281,7 @@ test('the page for the teacher separates works from answers and can be copied', 
   expect(document.activeElement?.textContent).toContain('Амир')
   expect(within(screen.getByRole('main')).getByRole('img', { name: 'WONK' })).toBeTruthy()
   const works = screen.getByRole('list', { name: 'Подтверждено работами' }).textContent
-  const answers = screen.getByRole('list', { name: 'Проверено одним вопросом' }).textContent
+  const answers = screen.getByRole('list', { name: 'Ответы и попытки' }).textContent
   expect(works).toContain('Формулы сокращённого умножения')
   expect(answers).toContain('Вычисления с рациональными числами')
   expect(works).not.toContain('Вычисления с рациональными числами')
@@ -307,7 +308,7 @@ const openLink = (message: string) => act(() => {
   history.replaceState(null, '', new URL(message.match(/http\S+/)![0]).hash)
   window.dispatchEvent(new HashChangeEvent('hashchange'))
 })
-test('failed repeats appear in the teacher report and behind its link', async () => {
+test('unanswered repeats appear as skips in the teacher report and behind its link', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
   vi.stubGlobal('navigator', { userAgent: navigator.userAgent, clipboard: { writeText }, share: undefined })
   toRoute()
@@ -317,12 +318,12 @@ test('failed repeats appear in the teacher report and behind its link', async ()
   }
   expect(steps()[0]).toBe('Формулы сокращённого умножения')
   click('Показать учителю')
-  const failed = 'Формулы сокращённого умножения: нет верного ответа'
-  const answers = within(screen.getByRole('list', { name: 'Проверено одним вопросом' }))
-  expect(answers.getAllByText(failed)).toHaveLength(2)
+  const skipped = 'Формулы сокращённого умножения: без ответа'
+  const answers = within(screen.getByRole('list', { name: 'Ответы и попытки' }))
+  expect(answers.getAllByText(skipped)).toHaveLength(2)
   await act(async () => click('Поделиться'))
   openLink(writeText.mock.lastCall![0])
-  expect(within(screen.getByRole('list', { name: 'Проверено одним вопросом' })).getAllByText(failed)).toHaveLength(2)
+  expect(within(screen.getByRole('list', { name: 'Ответы и попытки' })).getAllByText(skipped)).toHaveLength(2)
 })
 
 test('a shared report opens for someone else and leaves their own progress alone', async () => {
