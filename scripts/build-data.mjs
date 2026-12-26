@@ -7,8 +7,8 @@ const dir = process.argv[2]
 const read = (name) => JSON.parse(readFileSync(join(dir, name), 'utf8'))
 const { nodes, links } = read('concepts.json')
 const slice = readFileSync(new URL('./slice.txt', import.meta.url), 'utf8').split(/\s+/).filter(Boolean)
-/** Topics of other subjects a check can start from. The questions stay in the maths they rely on. */
-const outside = ['chemistry/g8-mole-and-molar-mass', 'physics/g8-lenses-images', 'physics/g10-projectile-motion']
+/** Topics of other subjects a check can start from. */
+const goals = ['chemistry/g8-mole-and-molar-mass', 'physics/g8-lenses-images', 'physics/g10-projectile-motion'].map((id) => `concept:${id}`)
 const full = (id) => `concept:math/${id}`
 const short = (id) => id.replace(/^concept:[^/]+\//, '')
 
@@ -27,19 +27,24 @@ const video = (n, lang) => {
   return v && { title: v.title, url: v.url, lang }
 }
 
-const kept = [...slice.map(full), ...outside.map((id) => `concept:${id}`)]
+/** What a topic relies on: its own subject first, and there what carries more of the graph, so a foundation never comes after what stands on it. */
+const under = (id) => links.filter((l) => l.source === id)
+  .sort((a, b) => (byId.get(b.target).domain === byId.get(id).domain) - (byId.get(a.target).domain === byId.get(id).domain) || countDependents(b.target) - countDependents(a.target))
+/** The check of chemistry and physics goes one step down in the subject itself. The maths below is in the slice. */
+const outside = [...new Set([...goals, ...goals.flatMap((id) => under(id).map((l) => l.target))])].filter((id) => byId.get(id).domain !== 'math')
+const kept = [...slice.map(full), ...outside]
 const inSlice = new Set(kept)
 const skills = kept.map((id) => {
   const n = byId.get(id)
   if (!n) throw new Error(`No concept ${id}`)
   /** What else a topic of another subject relies on: nobody asks about it here, and the app says so. */
-  const also = links.filter((l) => l.source === id && !inSlice.has(l.target)).map((l) => byId.get(l.target))
+  const also = under(id).filter((l) => !inSlice.has(l.target)).map((l) => byId.get(l.target))
   return {
-    id: short(id), ...(n.domain !== 'math' && { subject: n.domain, also: also.map((o) => ({ ru: o.title_ru, kk: o.title_kk })) }), grade: n.grade, title: { ru: n.title_ru, kk: n.title_kk }, about_ru: n.about_ru,
+    id: short(id), ...(n.domain !== 'math' && { subject: n.domain, also: also.map((o) => ({ grade: o.grade, title: { ru: o.title_ru, kk: o.title_kk } })) }), grade: n.grade, title: { ru: n.title_ru, kk: n.title_kk }, about_ru: n.about_ru,
     dependents: countDependents(n.id), video: { ru: video(n, 'ru'), kk: video(n, 'kk') },
   }
 })
-const edges = links.filter((l) => inSlice.has(l.source) && inSlice.has(l.target))
+const edges = [...links.filter((l) => !outside.includes(l.source)), ...outside.flatMap(under)].filter((l) => inSlice.has(l.source) && inSlice.has(l.target))
   .map((l) => ({ from: short(l.target), to: short(l.source), why_ru: l.why_ru || null, approved: l.status === 'approved' }))
 
 // Goals added for the prototype. None of Aidana's own goals leads to her confirmed gap in the grade 8 identities.
