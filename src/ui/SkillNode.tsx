@@ -1,6 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
 import type { Display } from '../core/view'
-import { ui } from '../i18n'
+import { subjects, ui } from '../i18n'
 import { skillOf, useApp } from '../store'
 import { useT } from './hooks'
 import { StatusIcon } from './StatusIcon'
@@ -22,6 +22,8 @@ export function SkillNode({ id, data }: NodeProps<SkillNodeType>) {
   const { select, unfold } = useApp()
   const isOpen = useApp((s) => s.expanded.includes(id))
   const isSelected = useApp((s) => s.selected === id)
+  /** On a way through several subjects every card names its own. */
+  const subject = useApp((s) => s.session && skillOf(s.session.goalId).subject ? skillOf(id).subject ?? 'math' : null)
   const { status, step, level, asking, dim, closer, folded } = data
   const title = t(skillOf(id).title)
   const classes = ['node', title.length > 36 && 'long', `is-${status}`, asking && 'asking', step && 'on-route', dim && 'dim', closer && 'closer']
@@ -31,7 +33,7 @@ export function SkillNode({ id, data }: NodeProps<SkillNodeType>) {
       <button className={classes.filter(Boolean).join(' ')} aria-pressed={isSelected}
         style={{ animationDelay: `${level * 50}ms` }} onClick={() => select(id)}>
         <span className="badge" key={status}><StatusIcon status={status} /></span>
-        <span className="name">{title}<small><span className="sr-only">{skillOf(id).grade}{t(ui.grade)}. </span>{t(ui[status])}</small></span>
+        <span className="name">{title}<small><span className="sr-only">{skillOf(id).grade}{t(ui.grade)}. </span>{subject && `${t(subjects[subject].name)}. `}{t(ui[status])}</small></span>
         {step && <b className="num">{step}</b>}
       </button>
       {(folded > 0 || isOpen) && (

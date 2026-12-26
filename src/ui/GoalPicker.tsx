@@ -47,7 +47,7 @@ export function GoalPicker({ returning, onRepair }: { returning: boolean; onRepa
                   <strong>{t(skillOf(id).title)}</strong>
                   {/* Only the person at the screen can start from other subjects too. */}
                   {student.self && <SubjectTag id={id} />}
-                  <small>{t(ui.needFirst)}: {graph.prereqs(id).slice(0, 3).map((p) => t(skillOf(p).title).toLowerCase()).join(', ')}</small>
+                  <small>{t(ui.needFirst)}: {graph.prereqs(id).slice(0, 3).map((p) => t(skillOf(p).title).toLowerCase()).join('; ')}</small>
                 </span>
                 <span className="go" aria-hidden="true">→</span>
               </button>

@@ -3,6 +3,7 @@ import { SELF } from '../core/navigation'
 import { ui } from '../i18n'
 import { graph, profileOf, skillOf, useApp } from '../store'
 import { useT } from './hooks'
+import { SubjectTag } from './Subject'
 
 const ROW = 72
 const SWING = [28, 60, 84, 60]
@@ -34,7 +35,7 @@ export function PathPreview({ goalId }: { goalId: string }) {
               <li key={id} className={goal ? 'goal' : known ? undefined : 'unknown'}
                 style={{ top: y(i) - ROW / 2, height: ROW, '--x': `${x(i)}px`, '--i': i } as React.CSSProperties}>
                 <span className="dot" aria-hidden="true">{goal ? '★' : known ? i + 1 : '?'}</span>
-                <span className="label">{t(skillOf(id).title)}<small>{skillOf(id).grade}{t(ui.grade)}</small></span>
+                <span className="label">{t(skillOf(id).title)}<small>{skillOf(goalId).subject ? <SubjectTag id={id} /> : <>{skillOf(id).grade}{t(ui.grade)}</>}</small></span>
               </li>
             )
           })}
