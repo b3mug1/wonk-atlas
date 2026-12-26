@@ -2,14 +2,21 @@ import { subjectPrereqs, type Graph } from './graph'
 import type { Status } from './types'
 
 export const LIMIT = 5
+export type Response = boolean | null
+
+interface Attempt {
+  skillId: string
+  correct: Response
+}
 
 export interface Session {
   goalId: string
   statuses: Record<string, Status>
   queue: string[]
   asked: string[]
+  checkAttempts?: Attempt[]
   /** Repeat attempts are kept separately from knowledge inferred from works. */
-  repeatAttempts?: { skillId: string; correct: boolean }[]
+  repeatAttempts?: Attempt[]
 }
 export interface Route {
   steps: string[]
@@ -48,12 +55,15 @@ export function currentSkill(s: Session): string | null {
   return s.asked.length >= LIMIT ? null : (s.queue[0] ?? null)
 }
 
-export function answer(g: Graph, s: Session, skillId: string, correct: boolean): Session {
+export function answer(g: Graph, s: Session, skillId: string, correct: Response): Session {
   if (skillId !== currentSkill(s)) return s
   const statuses: Record<string, Status> = { ...s.statuses, [skillId]: correct ? 'answered' : 'gap' }
   const rest = s.queue.slice(1)
   const deeper = correct ? [] : toAsk(g, subjectPrereqs(g, skillId), statuses)
-  return { ...s, statuses, asked: [...s.asked, skillId], queue: [...new Set([...deeper, ...rest])] }
+  return {
+    ...s, statuses, asked: [...s.asked, skillId], queue: [...new Set([...deeper, ...rest])],
+    checkAttempts: [...(s.checkAttempts ?? []), { skillId, correct }],
+  }
 }
 
 /** `through`: also look for known gaps behind topics nobody has checked. */
@@ -94,7 +104,7 @@ export function nextStep(g: Graph, steps: string[], id: string): string | undefi
 }
 
 /** The result of a repeat question. Only the first step of the route can be passed. */
-export function completeStep(g: Graph, s: Session, skillId: string, correct: boolean): Session {
+export function completeStep(g: Graph, s: Session, skillId: string, correct: Response): Session {
   if (route(g, s).steps[0] !== skillId) return s
   return {
     ...s,

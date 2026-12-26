@@ -1,4 +1,4 @@
-import type { Session } from './diagnosis'
+import type { Response, Session } from './diagnosis'
 import type { Dataset, Lang } from './types'
 
 /** A report as it was on the day it was shared. */
@@ -13,7 +13,7 @@ export interface Snapshot {
 }
 
 const PREFIX = '#report='
-const VERSION = '1'
+const VERSION = '2'
 const SIZE = 3
 
 /** Three characters made from the topic's id, so links survive changes in the list of topics. */
@@ -36,15 +36,19 @@ function readDay(text: string): string {
  */
 export function writeLink(data: Dataset, { studentId, session, lang, day, start, exam }: Snapshot): string {
   const works = data.students.find((s) => s.id === studentId)!.statuses
-  const changed = Object.keys(session.statuses).filter((id) => session.statuses[id] !== works[id])
+  const checks = session.checkAttempts ?? []
+  const checked = new Map(checks.map(({ skillId, correct }) => [skillId, correct ? 'answered' : 'gap']))
+  const changed = Object.keys(session.statuses).filter((id) => session.statuses[id] !== (checked.get(id) ?? works[id]))
   const codes = (ids: string[]) => ids.map(codeOf).join('')
+  const attempts = (entries: Session['checkAttempts']) =>
+    (entries ?? []).map(({ skillId, correct }) => codeOf(skillId) + (correct === null ? '2' : correct ? '1' : '0')).join('')
   return PREFIX + [
     VERSION, studentId, codeOf(session.goalId),
     codes(changed.filter((id) => session.statuses[id] === 'answered')),
     codes(changed.filter((id) => session.statuses[id] === 'gap')),
     codes(session.queue),
-    (session.repeatAttempts ?? []).map((a) => codeOf(a.skillId) + (a.correct ? '1' : '0')).join(''),
-    packDay(day), packDay(start), packDay(exam), lang,
+    attempts(session.repeatAttempts),
+    packDay(day), packDay(start), packDay(exam), attempts(checks), lang,
   ].join('.')
 }
 
@@ -62,19 +66,30 @@ export function readLink(data: Dataset, hash: string): Snapshot | null {
   }
   try {
     const fields = hash.slice(PREFIX.length).split('.')
-    if (!isReportLink(hash) || fields.length !== 11) return null
-    const [version, studentId, goal, right, wrong, queue, repeats, day, start, exam, lang] = fields
+    const version = fields[0]
+    if (!isReportLink(hash) || !((version === '1' && fields.length === 11) || (version === VERSION && fields.length === 12))) return null
+    const [, studentId, goal, right, wrong, queue, repeats, day, start, exam] = fields
+    const lang = fields.at(-1)
     const student = data.students.find((s) => s.id === studentId)
-    if (version !== VERSION || !student || (lang !== 'ru' && lang !== 'kk')) return null
+    if (!student || (lang !== 'ru' && lang !== 'kk')) return null
     const as = (text: string, status: 'answered' | 'gap') => parts(text, SIZE).map((c) => [skill(c), status] as const)
+    const attempts = (value: string) => parts(value, SIZE + 1).map((p) => {
+      const result = p[SIZE]
+      if (result !== '0' && result !== '1' && !(version === VERSION && result === '2')) throw new Error('answer')
+      const correct: Response = result === '2' ? null : result === '1'
+      return { skillId: skill(p.slice(0, SIZE)), correct }
+    })
+    const checkAttempts = version === VERSION ? attempts(fields[10]) : []
+    const checked = checkAttempts.map(({ skillId, correct }) => [skillId, correct ? 'answered' : 'gap'] as const)
     return {
       studentId, lang, day: readDay(day), start: readDay(start), exam: exam ? readDay(exam) : null,
       session: {
         goalId: skill(goal),
-        statuses: { ...student.statuses, ...Object.fromEntries([...as(right, 'answered'), ...as(wrong, 'gap')]) },
+        statuses: { ...student.statuses, ...Object.fromEntries([...checked, ...as(right, 'answered'), ...as(wrong, 'gap')]) },
         queue: parts(queue, SIZE).map(skill),
         asked: [],
-        repeatAttempts: parts(repeats, SIZE + 1).map((p) => ({ skillId: skill(p.slice(0, SIZE)), correct: p.endsWith('1') })),
+        ...(checkAttempts.length ? { checkAttempts } : {}),
+        repeatAttempts: attempts(repeats),
       },
     }
   } catch {
