@@ -13,6 +13,7 @@ interface SharedState {
 export type SavedState = SharedState & {
   goalId: string | null
   session: Session | null
+  drafts: Record<string, Session>
   moved: Record<string, { x: number; y: number }>
 }
 
@@ -79,13 +80,13 @@ export function atlasStorage(sharedStorage: Storage, tabStorage: Storage): Persi
         version: localTab?.version ?? legacy?.version ?? 1,
         state: {
           ...previous,
-          goalId: state?.goalId ?? null, session: state?.session ?? null, moved: state?.moved ?? {},
+          goalId: state?.goalId ?? null, session: state?.session ?? null, drafts: state?.drafts ?? {}, moved: state?.moved ?? {},
         },
       }
     },
     setItem(name, { state, version }) {
-      const { studentId, goalId, session, moved } = state
-      tabStorage.setItem(name, JSON.stringify({ version, state: { studentId, goalId, session, moved } }))
+      const { studentId, goalId, session, drafts, moved } = state
+      tabStorage.setItem(name, JSON.stringify({ version, state: { studentId, goalId, session, drafts, moved } }))
       const put = (key: string, value: string) => sharedStorage.setItem(`${name}:${key}`, value)
       if (state.lang !== previous.lang) put('lang', state.lang ?? 'ru')
       if (studentId !== previous.studentId) put('student', studentId ?? '')
