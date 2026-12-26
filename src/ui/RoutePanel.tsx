@@ -51,11 +51,11 @@ export function RoutePanel({ session }: { session: Session }) {
       {outcome && (
         <p key={outcome.skillId} className={outcome.passed ? 'outcome' : 'outcome again'} role="status">
           {outcome.passed && <Sparks />}
-          {!outcome.passed ? t(ui.failed) : reached ? t(ui.routeCompletedText) : steps.length === 0 ? t(ui.routeDone)
+          {outcome.passed === null ? t(ui.repeatUnanswered) : !outcome.passed ? t(ui.failed) : reached ? t(ui.routeCompletedText) : steps.length === 0 ? t(ui.routeDone)
             : <>
               {t(ui.passed)}{' '}
               {closer.some((id) => id !== steps[0]) && <>{t(ui.closer)}: <strong>{closer.map((id) => t(skillOf(id).title)).join(', ')}</strong>. </>}
-              {t(ui.stepsLeft)}: {steps.length}. {t(ui.tomorrow)}: {t(skillOf(steps[0]).title)}
+              {t(ui.stepsLeft)}: {steps.length}. {t(ui.nextStudyStep)}: {t(skillOf(steps[0]).title)}
             </>}
         </p>
       )}
