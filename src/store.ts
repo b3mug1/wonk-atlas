@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { answer, checkMore, completeStep, route, startSession, statusOf, type Session } from './core/diagnosis'
+import { answer, checkMore, completeStep, route, startSession, statusOf, type Response, type Session } from './core/diagnosis'
 import { addDays, planOf, today } from './core/plan'
 import { buildGraph, subjectPrereqs } from './core/graph'
 import type { Lang, Status } from './core/types'
@@ -45,12 +45,12 @@ interface AppState {
   repeating: string | null
   /** Failed repeats so far: picks which of the two questions comes next. */
   repeats: number
-  outcome: { skillId: string; passed: boolean } | null
+  outcome: { skillId: string; passed: Response } | null
   /** Topics passed with a repeat question, per student. Kept in this browser. */
   passed: Record<string, string[]>
   /** The day of the test, per student. */
   exams: Record<string, string>
-  /** The last day a step was passed, per student: the next step waits until tomorrow. */
+  /** The last day a step was passed, per student, for suggested study dates. */
   lastPassed: Record<string, string>
   /** The way from the first step is explained and highlighted. */
   explaining: boolean
@@ -68,11 +68,11 @@ interface AppState {
   /** A clean check of the person at the screen, for the domino. */
   playDomino(goalId: string): void
   restoreRoute(studentId: string, goalId?: string): void
-  answer(skillId: string, correct: boolean): void
+  answer(skillId: string, correct: Response): void
   checkMore(): void
   clearProgress(): void
   startRepeat(): void
-  finishRepeat(skillId: string, passed: boolean): void
+  finishRepeat(skillId: string, passed: Response): void
   /** Highlights a topic and its way to the goal; the same topic again clears it. */
   select(id: string | null): void
   /** Shows or hides the foundations of a topic on the map. */
@@ -154,8 +154,8 @@ export const useApp = create<AppState>()(persist((set, get) => ({
     navigate(goalPath(s.studentId, goalId))
   },
   playDomino: (goalId) => {
-    // Several people may take turns at one screen, so nothing is left from the one before.
-    set((s) => ({ studentId: SELF, passed: { ...s.passed, [SELF]: [] }, ...begin(goalId, SELF, {}) }))
+    // A fresh check uses no prior answers. Saved study progress remains available outside it.
+    set({ studentId: SELF, ...begin(goalId, SELF, {}) })
     navigate(dominoPath(SELF, goalId))
   },
   restoreRoute: (studentId, goalId) => set((s) => {
@@ -165,7 +165,16 @@ export const useApp = create<AppState>()(persist((set, get) => ({
   answer: (skillId, correct) =>
     set((s) => (s.session ? { session: answer(graph, s.session, skillId, correct), selected: null } : s)),
   checkMore: () => set((s) => (s.session ? { session: checkMore(s.session), outcome: null, selected: null } : s)),
-  clearProgress: () => { set({ goalId: null, session: null, passed: {}, lastPassed: {}, ...fresh }); navigate('/') },
+  clearProgress: () => {
+    set((s) => {
+      const passed = { ...s.passed }
+      const lastPassed = { ...s.lastPassed }
+      delete passed[s.studentId]
+      delete lastPassed[s.studentId]
+      return { goalId: null, session: null, passed, lastPassed, ...fresh }
+    })
+    navigate('/')
+  },
   startRepeat: () =>
     set((s) => {
       const step = s.session && route(graph, s.session).steps[0]

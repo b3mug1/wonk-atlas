@@ -6,7 +6,7 @@ import { graph, useApp } from './store'
 const app = () => useApp.getState()
 const quad = 'g8-solving-quadratic-equations'
 beforeEach(() => {
-  app().clearProgress()
+  useApp.setState({ passed: {}, lastPassed: {}, exams: {} })
   app().setLang('ru')
   app().setStudent('amir-8b')
 })
@@ -25,6 +25,31 @@ test('switching the student returns to that student\'s goals', () => {
   midCheck()
   app().setStudent('aidana-10a')
   expect(app()).toMatchObject({ studentId: 'aidana-10a', goalId: null, session: null, expanded: [], selected: null })
+})
+
+test('clearing progress affects only the selected student and keeps exam dates', () => {
+  const exams = { 'amir-8b': '2026-12-30', me: '2027-01-10' }
+  useApp.setState({
+    passed: { 'amir-8b': [quad], me: ['g6-proportions'] },
+    lastPassed: { 'amir-8b': '2026-12-23', me: '2026-12-24' },
+    exams,
+  })
+  app().clearProgress()
+  expect(app()).toMatchObject({
+    passed: { me: ['g6-proportions'] },
+    lastPassed: { me: '2026-12-24' },
+    exams,
+  })
+  expect(app().passed['amir-8b']).toBeUndefined()
+  expect(app().lastPassed['amir-8b']).toBeUndefined()
+})
+
+test('a fresh domino check does not erase saved study progress', () => {
+  const passed = { me: ['g6-proportions'] }
+  useApp.setState({ passed })
+  app().playDomino('g8-mole-and-molar-mass')
+  expect(app().passed).toEqual(passed)
+  expect(app().session?.statuses).toEqual({})
 })
 test('picking another goal starts clean', () => {
   midCheck()
