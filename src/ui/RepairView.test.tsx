@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { wayUp } from '../core/map'
+import type { L10n } from '../core/types'
 import { dataset } from '../data/dataset'
 import { repairs, repairUi } from '../data/repairs'
 import { tr, ui } from '../i18n'
@@ -23,6 +24,7 @@ const click = (label: string) => {
   fireEvent.click(button!)
 }
 const start = () => click(repairUi.start.ru + ' →')
+const clickOption = ({ label }: { label: L10n }) => click(tr(label, 'ru'))
 
 test.each(repairs)('$studentId returns to the same task after repairing a real graph foundation', (example) => {
   useApp.getState().setStudent(example.studentId)
@@ -33,17 +35,32 @@ test.each(repairs)('$studentId returns to the same task after repairing a real g
   render(<App />)
   start()
   expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toContain(tr(example.task.text, 'ru'))
-  click(tr(example.task.options[0], 'ru'))
+  const wrongTask = example.task.options.filter((option) => option.feedback !== null)
+  const wrongFoundation = example.foundation.options.filter((option) => option.feedback !== null)
+  expect(example.task.options.filter((option) => option.feedback === null)).toHaveLength(1)
+  expect(example.foundation.options.filter((option) => option.feedback === null)).toHaveLength(1)
+  expect(wrongTask).toHaveLength(2)
+  expect(wrongFoundation).toHaveLength(2)
+  clickOption(wrongTask[0])
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(repairUi.clue.ru)
+  expect(screen.getByRole('main').textContent).toContain(tr(wrongTask[0].feedback!, 'ru'))
+  expect(screen.queryByRole('button', { name: repairUi.route.ru })).toBeNull()
   click(repairUi.checkFoundation.ru)
-  click(tr(example.foundation.options[(example.foundation.correct + 1) % 3], 'ru'))
-  expect(screen.getByRole('status').textContent).toContain(repairUi.hint.ru)
-  click(tr(example.foundation.options[example.foundation.correct], 'ru'))
+  for (const option of wrongFoundation) {
+    clickOption(option)
+    expect(screen.getByRole('status').textContent).toContain(tr(option.feedback!, 'ru'))
+  }
+  clickOption(example.foundation.options.find((option) => option.feedback === null)!)
   click(repairUi.returnToTask.ru)
   expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toContain(tr(example.task.text, 'ru'))
   click(ui.dontKnow.ru)
   expect(screen.getByRole('status').textContent).toContain(repairUi.hint.ru)
-  click(tr(example.task.options[example.task.correct], 'ru'))
+  expect(screen.getByRole('status').textContent).toContain(tr(example.solution, 'ru'))
+  for (const option of wrongTask) {
+    clickOption(option)
+    expect(screen.getByRole('status').textContent).toContain(tr(option.feedback!, 'ru'))
+  }
+  clickOption(example.task.options.find((option) => option.feedback === null)!)
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(repairUi.success.ru)
   expect(screen.getByRole('main').textContent).toContain(tr(example.solution, 'ru'))
   expect(dataset.students).toEqual(before)
@@ -52,11 +69,23 @@ test.each(repairs)('$studentId returns to the same task after repairing a real g
   expect(useApp.getState().session?.goalId).toBe(example.goalId)
 })
 
+test.each(repairs)('$studentId explains the other wrong first answer in both languages', (example) => {
+  useApp.getState().setStudent(example.studentId)
+  render(<App />)
+  start()
+  const secondWrong = example.task.options.filter(({ feedback }) => feedback !== null)[1]
+  clickOption(secondWrong)
+  expect(screen.getByRole('main').textContent).toContain(tr(secondWrong.feedback!, 'ru'))
+  click('ҚАЗ')
+  expect(screen.getByRole('main').textContent).toContain(tr(secondWrong.feedback!, 'kk'))
+})
+
 test('a first correct answer is acknowledged and language changes preserve the exercise', () => {
   render(<App />)
   start()
   click('x = 3')
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(repairUi.alreadyRight.ru)
+  expect(screen.getByText(repairUi.rightNext.ru)).toBeTruthy()
   click('ҚАЗ')
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(repairUi.alreadyRight.kk)
   click(repairUi.checkFoundation.kk)
@@ -64,6 +93,15 @@ test('a first correct answer is acknowledged and language changes preserve the e
   click(repairUi.returnToTask.kk)
   click('x = 3')
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(repairUi.success.kk)
+})
+
+test('a correct first answer offers a direct path to the study route', () => {
+  render(<App />)
+  start()
+  click('x = 3')
+  expect(screen.queryByText(repairUi.intro.ru)).toBeNull()
+  click(repairUi.route.ru)
+  expect(useApp.getState().session?.goalId).toBe(repairs[0].goalId)
 })
 
 test('switching profiles starts that student’s example and leaving returns to topic selection', () => {

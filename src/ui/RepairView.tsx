@@ -21,14 +21,17 @@ export function RepairView({ onRoute }: { onRoute(goalId: string): void }) {
   const way = wayUp(example.foundationId, example.goalId, dataset.edges)
   const step = stage === 'task' || stage === 'clue' ? 0 : stage === 'foundation' || stage === 'return' ? 1 : 2
   const question = stage === 'foundation' ? example.foundation : example.task
+  const firstOption = first === null ? null : example.task.options[first]
+  const firstRight = firstOption?.feedback === null
+  const failedFeedback = failed === null ? null : question.options[failed]?.feedback
   const choosing = stage === 'task' || stage === 'foundation' || stage === 'retry'
   const title = stage === 'done' ? text.success : stage === 'return' ? text.foundationDone
-    : stage === 'clue' ? (first === example.task.correct ? text.alreadyRight : text.clue)
+    : stage === 'clue' ? (firstRight ? text.alreadyRight : text.clue)
     : [text.task, text.foundation, text.retry][step]
   const next = (to: Stage) => { setFailed(null); setStage(to) }
   const reply = (index: number | null) => {
     if (stage === 'task') { setFirst(index); next('clue') }
-    else if (index === question.correct) next(stage === 'foundation' ? 'return' : 'done')
+    else if (index !== null && question.options[index].feedback === null) next(stage === 'foundation' ? 'return' : 'done')
     else setFailed(index ?? -1)
   }
 
@@ -44,17 +47,19 @@ export function RepairView({ onRoute }: { onRoute(goalId: string): void }) {
           {stage === 'retry' && <p className="hint"><MathText>{t(example.explanation)}</MathText></p>}
           <h2><MathText>{t(question.text)}</MathText></h2>
           <div className="options" key={stage}>
-            {question.options.map((option, i) => (
-              <button key={i} className={failed === i ? 'repair-wrong' : undefined} onClick={(e) => { if (e.detail < 2) reply(i) }}><MathText>{t(option)}</MathText></button>
+            {question.options.map(({ label }, i) => (
+              <button key={i} className={failed === i ? 'repair-wrong' : undefined} onClick={(e) => { if (e.detail < 2) reply(i) }}><MathText>{t(label)}</MathText></button>
             ))}
             <button className="unsure" onClick={(e) => { if (e.detail < 2) reply(null) }}>{t(ui.dontKnow)}</button>
           </div>
-          {failed !== null && <div className="hint" role="status"><p>{t(text.hint)}</p><p><MathText>{t(stage === 'foundation' ? example.explanation : example.solution)}</MathText></p></div>}
+          {failed !== null && <div className="hint" role="status"><p>{t(text.hint)}</p><p><MathText>{t(failedFeedback ?? (stage === 'foundation' ? example.explanation : example.solution))}</MathText></p></div>}
         </>}
         {stage === 'clue' && <>
-          <p>{t(first === example.task.correct ? text.intro : text.hypothesis)}</p>
-          <p className="note"><strong>{t(text.before)}: </strong><MathText>{first === null ? t(ui.dontKnow) : t(example.task.options[first])}</MathText></p>
+          <p className="note"><strong>{t(text.before)}: </strong><MathText>{t(firstOption?.label ?? ui.dontKnow)}</MathText></p>
+          {firstOption?.feedback && <p className="hint"><MathText>{t(firstOption.feedback)}</MathText></p>}
+          <p>{t(firstRight ? text.rightNext : text.hypothesis)}</p>
           <button className="primary" onClick={() => next('foundation')}>{t(text.checkFoundation)}</button>
+          {firstRight && <button className="ghost" onClick={() => onRoute(example.goalId)}>{t(text.route)}</button>}
         </>}
         {stage === 'return' && <>
           <p><MathText>{t(example.explanation)}</MathText></p>
@@ -62,8 +67,8 @@ export function RepairView({ onRoute }: { onRoute(goalId: string): void }) {
         </>}
         {stage === 'done' && <>
           <div className="repair-comparison">
-            <div><h2>{t(text.before)}</h2><p><MathText>{first === null ? t(ui.dontKnow) : t(example.task.options[first])}</MathText></p></div>
-            <div><h2>{t(text.after)}</h2><p><MathText>{t(example.task.options[example.task.correct])}</MathText></p></div>
+            <div><h2>{t(text.before)}</h2><p><MathText>{t(firstOption?.label ?? ui.dontKnow)}</MathText></p></div>
+            <div><h2>{t(text.after)}</h2><p><MathText>{t(example.task.options.find(({ feedback }) => feedback === null)!.label)}</MathText></p></div>
           </div>
           <p><MathText>{t(example.solution)}</MathText></p>
           <button className="primary" onClick={() => onRoute(example.goalId)}>{t(text.route)}</button>
