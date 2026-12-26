@@ -172,7 +172,7 @@ test('the goal is not called reached while topics are left unchecked', () => {
   expect(screen.getByRole('status').textContent).not.toContain('Цель достигнута')
   click('Проверить ещё')
   finishCheck()
-  expect(screen.getByRole('heading', { name: 'Цель достигнута' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Учебный маршрут пройден' })).toBeTruthy()
 })
 test('the first screen draws the path known from works', () => {
   render(<App />)

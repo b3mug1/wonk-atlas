@@ -11,6 +11,7 @@ const goal = 'g8-solving-quadratic-equations'
 beforeEach(() => {
   useApp.getState().clearProgress()
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal('scrollTo', () => {})
   useApp.getState().setLang('ru')
   useApp.getState().setStudent('amir-8b')
 })
@@ -34,40 +35,144 @@ test('the home page invites to find your own first tile', () => {
   click('Найти свою')
   expect(location.pathname).toBe('/domino')
   expect(screen.getByRole('heading', { name: 'Что не получается?' })).toBeTruthy()
-  // Tiles of six subjects stand on the stage, so the page says at once what the questions are about.
-  expect(screen.getByText(/Вопросы только по математике/)).toBeTruthy()
+  // Tiles of six subjects stand on the stage, so the page says at once what it can ask about.
+  expect(screen.getByText(/Темы с вопросами: математика — 50, физика — 8, химия — 3/)).toBeTruthy()
   click(/Решение квадратных уравнений/)
   expect(location.pathname).toBe(`/domino/me/${goal}`)
   expect(screen.getByText(/Вопрос 1/)).toBeTruthy()
 })
-test('a check can start from chemistry and goes down to the maths under it', async () => {
+test('text mode keeps the full result and the study route without a canvas', async () => {
+  start(/Моль, молярная масса/)
+  fireEvent.click(await screen.findByRole('button', { name: 'Без 3D' }))
+  unsure()
+
+  const diagram = screen.getByRole('region', { name: 'Схема домино' })
+  expect(within(diagram).getByRole('heading', { name: 'Как это доходит до твоей темы' })).toBeTruthy()
+  expect(within(diagram).getByRole('list', { name: 'По предметам' })).toBeTruthy()
+  expect(screen.queryByRole('img', { name: /Весь граф WONK/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Запустить волну ещё раз' })).toBeNull()
+  const count = screen.getByText('289 тем')
+  expect(count.parentElement?.parentElement?.textContent).toContain('Всего — 599, подтверждено экспертами — 0, предложено ИИ — 599')
+  click('Начать отсюда')
+  expect(screen.getByRole('heading', { name: 'Твой маршрут' })).toBeTruthy()
+})
+
+test('the domino switches to text when WebGL cannot be initialized', async () => {
+  const resizeObserver = globalThis.ResizeObserver
+  globalThis.ResizeObserver = class {
+    private readonly resize: ResizeObserverCallback
+    constructor(resize: ResizeObserverCallback) { this.resize = resize }
+    observe() { this.resize([], this) }
+    unobserve() {}
+    disconnect() {}
+  }
+  const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
+  const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  try {
+    open('/domino')
+    expect(await screen.findByText(/3D недоступно/)).toBeTruthy()
+    expect(context).toHaveBeenCalledWith('webgl2', expect.anything())
+    expect(screen.getByRole('button', { name: 'Включить 3D' })).toBeTruthy()
+    click(/Линзы и изображения/)
+    expect(screen.getByText(/Вопрос 1/)).toBeTruthy()
+  } finally {
+    cleanup()
+    context.mockRestore()
+    height.mockRestore()
+    width.mockRestore()
+    globalThis.ResizeObserver = resizeObserver
+  }
+})
+
+test('losing the 3D context keeps the current question open in text mode', async () => {
+  start(/Линзы и изображения/)
+  const canvas = await screen.findByRole('img', { name: /Весь граф WONK/ })
+  fireEvent(canvas, new Event('webglcontextlost'))
+  expect(screen.getByText(/3D недоступно/)).toBeTruthy()
+  expect(screen.getByText(/Вопрос 1/)).toBeTruthy()
+  expect(screen.getByRole('heading', { name: /Фокусное расстояние/ })).toBeTruthy()
+})
+
+test('the chemistry domino checks the chosen topic and its chemistry prerequisites', async () => {
   start(/Моль, молярная масса/)
   expect(location.pathname).toBe('/domino/me/g8-mole-and-molar-mass')
-  expect(screen.getByText(/Проверяем тему: Пропорции/)).toBeTruthy()
-  expect(screen.getByText(/«Моль, молярная масса и количество вещества» опирается на математику/)).toBeTruthy()
+  const panel = screen.getByRole('complementary')
+  expect(panel.textContent).toContain('Проверяем тему: Моль, молярная масса и количество вещества')
+  click(/^Не знаю/)
+  expect(panel.textContent).toContain('Проверяем тему: Атомы, молекулы и химические элементы')
+  expect(panel.textContent).toContain('Химия, 7 класс')
+  expect(panel.textContent).not.toContain('Это математика')
+  click(/^Не знаю/)
+  expect(panel.textContent).toContain('Проверяем тему: Относительная формульная масса')
   unsure()
-  // The wave shows the way from the first tile to the very topic that was picked.
+  // The wave starts in chemistry and shows the way to the very topic that was picked.
   await screen.findByRole('heading', { name: 'Как это доходит до твоей темы' })
   const names = [...document.querySelectorAll('.way strong')].map((e) => e.textContent)
-  expect(names[0]).toBe(skillOf(route(graph, session()).steps[0]).title.ru)
-  expect(names.at(-1)).toBe('Моль, молярная масса и количество вещества')
+  expect(names).toEqual(['Атомы, молекулы и химические элементы', 'Моль, молярная масса и количество вещества'])
+  expect(screen.getByText('Связь с предыдущей темой предложил ИИ')).toBeTruthy()
   click('Начать отсюда')
-  const steps = within(screen.getByRole('list', { name: 'Твой маршрут' })).getAllByRole('heading')
-  expect(steps.at(-1)!.textContent).toBe('Моль, молярная масса и количество вещества')
+  const steps = within(screen.getByRole('list', { name: 'Твой маршрут' })).getAllByRole('listitem')
+  expect(steps[0].textContent).toContain('Химия, 7 класс')
+  expect(steps.every((step) => step.textContent?.includes('Химия'))).toBe(true)
+  expect(panel.textContent).toContain('Пропорции (6 класс)')
+  expect(steps.at(-1)!.textContent).toContain('Моль, молярная масса и количество вещества')
 })
-test('without gaps in maths a chemistry topic is not called fine, and there is no question to open', () => {
+test('when only the goal answer is wrong, the first tile is the chemistry goal', () => {
+  start(/Моль, молярная масса/)
+  click(/^Не знаю/)
+  right()
+  expect(screen.getByRole('heading', { name: 'Твоя первая костяшка' })).toBeTruthy()
+  expect(route(graph, session()).steps).toEqual(['g8-mole-and-molar-mass'])
+  click('Начать отсюда')
+  click('Проверить себя')
+  expect(screen.getByRole('complementary').textContent).toContain('Проверяем тему: Моль, молярная масса и количество вещества')
+})
+test('a successful chemistry check still names the topics outside the check', () => {
   start(/Моль, молярная масса/)
   right()
   const panel = screen.getByRole('complementary')
-  expect(panel.textContent).toContain('пока не проверяем: Относительная формульная масса, Атомы, молекулы и химические элементы')
+  const unchecked = 'пока не проверяем: Элементы, соединения и смеси (7 класс); Составление формул по валентности (7 класс); Относительная атомная масса (7 класс)'
+  expect(panel.textContent).toContain('В проверенных темах пробелов не нашли')
+  expect(panel.textContent).toContain(unchecked)
   click('Начать отсюда')
-  expect(screen.getByRole('complementary').textContent).toContain('пока не проверяем: Относительная формульная масса')
-  expect(screen.queryByRole('button', { name: 'Проверить себя' })).toBeNull()
-  expect(screen.getByText(/Вопроса по этой теме пока нет/)).toBeTruthy()
-  useApp.getState().startRepeat()
-  expect(useApp.getState().repeating).toBeNull()
+  expect(screen.getByRole('heading', { name: 'В проверенных темах пробелов не нашли.' })).toBeTruthy()
+  expect(screen.getByRole('complementary').textContent).toContain(unchecked)
   click('Показать учителю')
-  expect(within(screen.getByRole('list', { name: 'Не проверено' })).getByText('Относительная формульная масса')).toBeTruthy()
+  expect(within(screen.getByRole('list', { name: 'Не проверено' })).getByText('Относительная атомная масса (7 класс)')).toBeTruthy()
+  expect(within(screen.getByRole('list', { name: 'Не проверено' })).getByText('Пропорции (6 класс)')).toBeTruthy()
+})
+test('the page goes back to its top before the wave: on a phone the answers are below the stage', () => {
+  // New browsers answer with a promise: it must not get into React as the end of an effect.
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => Promise.resolve() as never)
+  start(/Моль, молярная масса/)
+  while (currentSkill(session())) {
+    expect(scroll).not.toHaveBeenCalled()
+    click(/^Не знаю/)
+  }
+  expect(screen.getByRole('button', { name: 'Начать отсюда' })).toBeTruthy()
+  expect(scroll).toHaveBeenCalledExactlyOnceWith({ top: 0 })
+  click('Начать заново')
+  expect(screen.getByRole('button', { name: 'Найти свою' })).toBeTruthy()
+  scroll.mockRestore()
+})
+test('a wave of one topic speaks about one topic', () => {
+  start(/Движение тела в гравитационном поле/)
+  while (currentSkill(session())) {
+    const q = dataset.questions.find((x) => x.skillId === currentSkill(session()))!
+    if (q.skillId === 'g9-horizontal-projectile') click(/^Не знаю/)
+    else click(tr(q.options[q.correct], 'ru'))
+  }
+  const text = screen.getByRole('complementary').textContent!
+  expect(text).toContain('Тело, брошенное горизонтально')
+  expect(text).toContain('Это не значит, что ты её не знаешь')
+})
+test('physics names every unchecked topic once', () => {
+  start(/Движение тела в гравитационном поле/)
+  expect(screen.getByRole('complementary').textContent).toContain('Физика, 10 класс')
+  right()
+  const text = screen.getByRole('complementary').textContent!
+  expect(text.split('Равноускоренное движение (9 класс)')).toHaveLength(2)
 })
 test('after the check the first tile falls, and the route starts from the same topic', async () => {
   start()
@@ -79,7 +184,7 @@ test('after the check the first tile falls, and the route starts from the same t
   expect(panel.textContent).toContain(topicsCount(skillOf(first).dependents!, 'ru'))
   expect(panel.textContent).toContain('Это не значит, что ты их не знаешь')
   // The whole graph loads on its own; then the panel says how much of the wave experts have confirmed.
-  expect((await screen.findByText(/Эксперты подтвердили/)).textContent).toMatch(/Связей в волне: \d+\. Эксперты подтвердили \d+, остальные предложил ИИ/)
+  expect((await screen.findByText(/Учтены все связи волны/)).textContent).toMatch(/Всего — \d+, подтверждено экспертами — \d+, предложено ИИ — \d+/)
   expect(within(screen.getByRole('list', { name: 'По предметам' })).getByText('Физика')).toBeTruthy()
   click('Начать отсюда')
   expect(location.pathname).toBe(`/learn/me/${goal}`)
@@ -120,6 +225,21 @@ test('the person at the screen has no grade and no works, and no page pretends o
   click('Показать учителю')
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Мой отчёт')
   expect(container.textContent).not.toMatch(/undefined|Подтверждено работами/)
+})
+test.each([
+  [/Моль, молярная масса/, /количество вещества в 36\sг воды/, 'chemistry'],
+  [/Линзы и изображения/, /Фокусное расстояние собирающей линзы/, 'physics'],
+  [/Движение тела в гравитационном поле/, /Мяч бросили вертикально вверх/, 'physics'],
+] as const)('the self profile opens a subject-specific question for %s', (topic, question, subject) => {
+  open('/')
+  click('Это я')
+  click(topic)
+  const panel = screen.getByRole('complementary')
+  expect(within(panel).getByRole('heading', { name: question })).toBeTruthy()
+  unsure()
+  expect(session().asked.length).toBeGreaterThan(1)
+  expect(session().asked.every((id) => skillOf(id).subject === subject)).toBe(true)
+  expect(route(graph, session()).steps.every((id) => skillOf(id).subject === subject)).toBe(true)
 })
 test('the worked example is offered only for the students it exists for', () => {
   open('/repair/me')
