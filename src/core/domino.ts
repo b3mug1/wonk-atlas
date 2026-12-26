@@ -1,5 +1,5 @@
 import { isDone, route, statusOf, type Session } from './diagnosis'
-import type { Graph } from './graph'
+import { subjectPrereqs, type Graph } from './graph'
 import type { L10n } from './types'
 
 export interface Topic { id: string; grade: number; subject: string; title: L10n }
@@ -51,9 +51,9 @@ export function chainTo(wave: Wave, topic: number): number[] {
  */
 export function firstTile(g: Graph, s: Session, weight: (id: string) => number): { id: string; holds: boolean } {
   const [first] = route(g, s).steps
-  if (first && first !== s.goalId) return { id: first, holds: false }
+  if (first && (first !== s.goalId || statusOf(s, first) === 'gap')) return { id: first, holds: false }
   const chain = new Set([s.goalId])
-  for (const id of chain) g.prereqs(id).forEach((p) => chain.add(p))
+  for (const id of chain) subjectPrereqs(g, id).forEach((p) => chain.add(p))
   const strong = [...chain].filter((id) => isDone(statusOf(s, id)))
   if (!strong.length) return { id: s.goalId, holds: false }
   return { id: strong.reduce((best, id) => (weight(id) > weight(best) ? id : best)), holds: true }

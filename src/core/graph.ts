@@ -6,7 +6,11 @@ export interface Graph {
   prereqs(id: string): string[]
   unlocks(id: string): string[]
   grade(id: string): number
+  subject(id: string): string
 }
+
+/** Questions and study steps follow prerequisites within the same subject. */
+export const subjectPrereqs = (g: Graph, id: string) => g.prereqs(id).filter((p) => g.subject(p) === g.subject(id))
 
 export function buildGraph(d: Dataset): Graph {
   const pick = (side: 'from' | 'to', other: 'from' | 'to') => {
@@ -25,5 +29,6 @@ export function buildGraph(d: Dataset): Graph {
   }
   d.skills.forEach((s) => visit(s.id))
   const grades = new Map(d.skills.map((s) => [s.id, s.grade ?? 0]))
-  return { order, prereqs, unlocks: pick('from', 'to'), grade: (id) => grades.get(id) ?? 0 }
+  const subjects = new Map(d.skills.map((s) => [s.id, s.subject ?? 'math']))
+  return { order, prereqs, unlocks: pick('from', 'to'), grade: (id) => grades.get(id) ?? 0, subject: (id) => subjects.get(id) ?? 'math' }
 }

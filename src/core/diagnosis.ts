@@ -1,4 +1,4 @@
-import type { Graph } from './graph'
+import { subjectPrereqs, type Graph } from './graph'
 import type { Status } from './types'
 
 export const LIMIT = 5
@@ -32,12 +32,16 @@ function toAsk(g: Graph, ids: string[], statuses: Record<string, Status>, seen =
     seen.add(id)
     const status = statuses[id] ?? 'unknown'
     if (isDone(status)) return []
-    return needsWork(status) ? toAsk(g, g.prereqs(id), statuses, seen) : [id]
+    return needsWork(status) ? toAsk(g, subjectPrereqs(g, id), statuses, seen) : [id]
   })
 }
 
 export function startSession(g: Graph, goalId: string, statuses: Record<string, Status>): Session {
-  return { goalId, statuses, queue: toAsk(g, g.prereqs(goalId), statuses), asked: [] }
+  const prereqs = subjectPrereqs(g, goalId)
+  const topics = g.subject(goalId) !== 'math' && (statuses[goalId] ?? 'unknown') === 'unknown'
+    ? [goalId, ...prereqs]
+    : prereqs
+  return { goalId, statuses, queue: toAsk(g, topics, statuses), asked: [] }
 }
 
 export function currentSkill(s: Session): string | null {
@@ -48,7 +52,7 @@ export function answer(g: Graph, s: Session, skillId: string, correct: boolean):
   if (skillId !== currentSkill(s)) return s
   const statuses: Record<string, Status> = { ...s.statuses, [skillId]: correct ? 'answered' : 'gap' }
   const rest = s.queue.slice(1)
-  const deeper = correct ? [] : toAsk(g, g.prereqs(skillId), statuses)
+  const deeper = correct ? [] : toAsk(g, subjectPrereqs(g, skillId), statuses)
   return { ...s, statuses, asked: [...s.asked, skillId], queue: [...new Set([...deeper, ...rest])] }
 }
 
@@ -61,7 +65,7 @@ export function route(g: Graph, s: Session, through = true): Route {
   const visit = (id: string) => {
     seen.add(id)
     const before = steps.length
-    for (const p of g.prereqs(id)) {
+    for (const p of subjectPrereqs(g, id)) {
       if (!seen.has(p) && (needsWork(statusOf(s, p)) || (through && statusOf(s, p) === 'unknown'))) visit(p)
     }
     const status = statusOf(s, id)
@@ -69,7 +73,7 @@ export function route(g: Graph, s: Session, through = true): Route {
     else if (id !== s.goalId && steps.length > before) via.push(id)
   }
   visit(s.goalId)
-  return { steps, via, unverified: s.queue, noGaps: steps.length === 1 && steps[0] === s.goalId && s.queue.length === 0 }
+  return { steps, via, unverified: s.queue, noGaps: steps.length === 1 && steps[0] === s.goalId && statusOf(s, s.goalId) === 'unknown' && s.queue.length === 0 }
 }
 
 /** Another short check for the topics the limit left out. */
@@ -79,7 +83,7 @@ export const checkMore = (s: Session): Session => ({ ...s, asked: [] })
 export function preview(g: Graph, s: Session): { id: string; known: boolean }[] {
   const { steps } = route(g, s, false)
   if (steps.length > 1) return steps.map((id) => ({ id, known: true }))
-  return [...s.queue.slice(0, 3).map((id) => ({ id, known: false })), { id: s.goalId, known: true }]
+  return [...s.queue.filter((id) => id !== s.goalId).slice(0, 3).map((id) => ({ id, known: false })), { id: s.goalId, known: true }]
 }
 
 /** The step that `id` leads to, directly or through topics outside the route. */
