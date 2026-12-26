@@ -12,8 +12,8 @@ const variant = ([text, ...options]: Draft, seed: number): Variant => {
   return { text: l(text), options: wrong.toSpliced(correct, 0, right), correct }
 }
 
-/** What the domino check can start from: maths first, then the topics of other subjects. */
-export const startGoals = [SELF_GOAL, ...wonk.skills.filter((s) => s.subject).map((s) => s.id)]
+/** What the domino check can start from: maths first, then the topics of other subjects that nothing else here relies on. */
+export const startGoals = [SELF_GOAL, ...wonk.skills.filter((s) => s.subject && !wonk.edges.some((e) => e.from === s.id)).map((s) => s.id)]
 
 export const dataset: Dataset = {
   skills: wonk.skills.map((s) => ({
