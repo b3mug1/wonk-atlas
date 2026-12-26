@@ -7,6 +7,7 @@ import type { Lang, Status } from './core/types'
 import { dataset } from './data/dataset'
 import { repairs } from './data/repairs'
 import { dominoPath, goalPath, navigate, pageAt, repairPath, SELF } from './core/navigation'
+import { atlasStorage } from './storeStorage'
 
 export const graph = buildGraph(dataset)
 /** A direct link that only AI has suggested so far. */
@@ -112,6 +113,14 @@ const honest = (statuses: Record<string, Status>, studentId: string) => {
 const realShifts = (moved: AppState['moved'] = {}) =>
   Object.fromEntries(Object.entries(moved).filter(([, by]) => Number.isFinite(by?.x) && Number.isFinite(by?.y)))
 
+function browserStorage() {
+  try {
+    return atlasStorage(localStorage, sessionStorage)
+  } catch {
+    return undefined
+  }
+}
+
 /** Bring saved checks that mixed subjects into line with the current question selection. */
 function restoreCheck(check: Session, studentId: string): Session {
   const session = { ...check, statuses: honest(check.statuses, studentId) }
@@ -201,6 +210,7 @@ export const useApp = create<AppState>()(persist((set, get) => ({
 }), {
   name: 'wonk-atlas',
   version: 1,
+  storage: browserStorage(),
   partialize: ({ lang, studentId, goalId, session, passed, exams, lastPassed, moved }) => ({ lang, studentId, goalId, session, passed, exams, lastPassed, moved }),
   // Topics can change between releases: a saved check that no longer fits is dropped.
   merge: (saved, now) => {

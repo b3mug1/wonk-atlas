@@ -4,12 +4,12 @@ import { useApp } from './store'
 
 const goal = 'g8-solving-quadratic-equations'
 const topic = 'g7-special-products'
-const saved = () => JSON.parse(localStorage.getItem('wonk-atlas')!)
+const saved = () => JSON.parse(sessionStorage.getItem('wonk-atlas')!)
 const reload = async (change: (state: Record<string, unknown>) => void = () => {}) => {
   const data = saved()
   change(data.state)
   useApp.setState({ moved: {} })
-  localStorage.setItem('wonk-atlas', JSON.stringify(data))
+  sessionStorage.setItem('wonk-atlas', JSON.stringify(data))
   await useApp.persist.rehydrate()
 }
 

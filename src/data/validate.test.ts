@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { answer, currentSkill, LIMIT, route, startSession } from '../core/diagnosis'
+import { answer, checkMore, currentSkill, LIMIT, route, startSession } from '../core/diagnosis'
 import { buildGraph } from '../core/graph'
 import { mapOf } from '../core/map'
 import type { Dataset } from '../core/types'
@@ -101,6 +101,23 @@ test('a long link turns only where a card is in its way', () => {
   expect(lane.length).toBeGreaterThan(5)
   const turns = lane.slice(1).filter((p, i) => Math.abs(p.x - lane[i].x) > 1)
   expect(turns.length).toBeLessThanOrEqual(2)
+})
+
+test.each([
+  ['Амир', 'g8-quadratic-function-graphs', 'g6-variable-expressions'],
+  ['Это я', 'g10-trig-equations-basic', ''],
+])('long checks keep drawable lanes for %s on %s', (name, goal, right) => {
+  let s = startSession(g, goal, student(name).statuses)
+  let asked = 0
+  while (s.queue.length) {
+    if (!currentSkill(s)) s = checkMore(s)
+    const id = currentSkill(s)!
+    s = answer(g, s, id, id === right ? true : null)
+    const { lanes } = mapOf(g, dataset.edges, s, [])
+    expect(Object.values(lanes).flat().every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))).toBe(true)
+    expect(++asked).toBeLessThanOrEqual(dataset.skills.length)
+  }
+  expect(asked).toBeGreaterThan(LIMIT)
 })
 test('the map is built in floors: every topic of a higher grade stands above every topic of a lower one', () => {
   for (const st of dataset.students) for (const goal of st.goals!) for (const correct of [true, false]) {

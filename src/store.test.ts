@@ -6,10 +6,16 @@ import { graph, useApp } from './store'
 const app = () => useApp.getState()
 const quad = 'g8-solving-quadratic-equations'
 beforeEach(() => {
+  useApp.persist.clearStorage()
   useApp.setState({ passed: {}, lastPassed: {}, exams: {} })
   app().setLang('ru')
   app().setStudent('amir-8b')
 })
+const loadLegacy = (state: unknown) => {
+  useApp.persist.clearStorage()
+  localStorage.setItem('wonk-atlas', JSON.stringify({ version: 1, state }))
+  return useApp.persist.rehydrate()
+}
 const midCheck = () => {
   app().pickGoal(quad)
   app().answer(currentSkill(app().session!)!, false)
@@ -95,10 +101,9 @@ test('a failed repeat keeps the route and survives a reload for the teacher repo
   const saved = app().session!
   expect(saved.repeatAttempts).toEqual([{ skillId: 'g7-special-products', correct: false }])
   useApp.setState({ session: null }, false)
-  localStorage.setItem('wonk-atlas', JSON.stringify({ version: 1, state: {
+  await loadLegacy({
     studentId: 'amir-8b', goalId: quad, session: saved,
-  } }))
-  await useApp.persist.rehydrate()
+  })
   expect(app().session).toEqual(saved)
 })
 test('a stale repeat click is ignored', () => {
@@ -114,16 +119,14 @@ test('a passed step survives another goal and a reload, until progress is cleare
   expect(app().session!.statuses['g7-special-products']).toBe('answered')
   const saved = app().session
   useApp.setState({ session: null, goalId: null, passed: {} }, false)
-  localStorage.setItem('wonk-atlas', JSON.stringify({ version: 1, state: { lang: 'ru', studentId: 'amir-8b', goalId: saved!.goalId, session: saved, passed: { 'amir-8b': ['g7-special-products'] } } }))
-  await useApp.persist.rehydrate()
+  await loadLegacy({ lang: 'ru', studentId: 'amir-8b', goalId: saved!.goalId, session: saved, passed: { 'amir-8b': ['g7-special-products'] } })
   expect(app()).toMatchObject({ goalId: 'g8-quadratic-trinomials', session: saved })
   app().clearProgress()
   app().pickGoal(quad)
   expect(app().session!.statuses['g7-special-products']).toBe('gap')
 })
 test('saved data about topics that no longer exist is dropped', async () => {
-  localStorage.setItem('wonk-atlas', JSON.stringify({ version: 1, state: { lang: 'kk', studentId: 'nobody', goalId: 'old', session: { goalId: 'old', statuses: {}, queue: [], asked: [] }, passed: {} } }))
-  await useApp.persist.rehydrate()
+  await loadLegacy({ lang: 'kk', studentId: 'nobody', goalId: 'old', session: { goalId: 'old', statuses: {}, queue: [], asked: [] }, passed: {} })
   expect(app()).toMatchObject({ studentId: 'amir-8b', goalId: null, session: null })
 })
 test('topics left after the limit can be checked too', () => {
@@ -137,8 +140,7 @@ test('a check saved before right answers got their own status is not shown as ma
   app().pickGoal(quad)
   const asked = currentSkill(app().session!)!
   const old = { ...app().session!, asked: [asked], statuses: { ...app().session!.statuses, [asked]: 'mastered' } }
-  localStorage.setItem('wonk-atlas', JSON.stringify({ version: 1, state: { lang: 'ru', studentId: 'amir-8b', goalId: quad, session: old, passed: { 'amir-8b': ['g7-special-products'] } } }))
-  await useApp.persist.rehydrate()
+  await loadLegacy({ lang: 'ru', studentId: 'amir-8b', goalId: quad, session: old, passed: { 'amir-8b': ['g7-special-products'] } })
   expect(app().session!.statuses[asked]).toBe('answered')
   expect(app().session!.statuses['g8-square-roots']).toBe('mastered')
 })
@@ -148,13 +150,12 @@ test('a saved chemistry check resumes in chemistry when its next old question wa
   const atoms = 'g7-atoms-molecules-and-elements'
   const mass = 'g7-relative-formula-mass'
   const maths = 'g6-proportions'
-  localStorage.setItem('wonk-atlas', JSON.stringify({ version: 1, state: {
+  await loadLegacy({
     studentId: 'me', goalId, session: {
       goalId, statuses: { [atoms]: 'answered', [mass]: 'gap', [maths]: 'gap' },
       queue: ['g6-ratios'], asked: [atoms, mass, maths],
     },
-  } }))
-  await useApp.persist.rehydrate()
+  })
   const restored = app().session!
   expect(restored.asked).toEqual([atoms, mass])
   expect(restored.statuses[atoms]).toBe('answered')
