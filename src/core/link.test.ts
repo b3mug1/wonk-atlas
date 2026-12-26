@@ -35,6 +35,33 @@ test('a link works without a test date and in Kazakh', () => {
   const back = readLink(dataset, writeLink(dataset, { ...snapshot(checked(goal)), exam: null, start: '2026-12-23', lang: 'kk' }))
   expect(back).toMatchObject({ exam: null, start: '2026-12-23', lang: 'kk' })
 })
+
+test('skipped checks and repeats survive a shared link separately from wrong answers', () => {
+  let s = startSession(graph, goal, amir.statuses)
+  const skipped = currentSkill(s)!
+  s = answer(graph, s, skipped, null)
+  const wrong = currentSkill(s)!
+  s = answer(graph, s, wrong, false)
+  while (currentSkill(s)) s = answer(graph, s, currentSkill(s)!, true)
+  const step = route(graph, s).steps[0]
+  s = completeStep(graph, s, step, null)
+  const back = readLink(dataset, writeLink(dataset, snapshot(s)))!
+  const report = reportOf(graph, back.session, amir.statuses)
+  expect(report.answers).toContainEqual({ id: skipped, right: null })
+  expect(report.answers).toContainEqual({ id: wrong, right: false })
+  expect(report.answers).toContainEqual({ id: step, right: null })
+  expect(report).toEqual(reportOf(graph, s, amir.statuses))
+})
+
+test('existing version 1 reports remain readable', () => {
+  const checkedId = 'g6-rational-expressions'
+  const repeatedId = 'g7-special-products'
+  const old = ['#report=1', amir.id, codeOf(goal), codeOf(checkedId), '', '', codeOf(repeatedId) + '0', '20261223', '20261224', '20261230', 'ru'].join('.')
+  const back = readLink(dataset, old)!
+  expect(back.session.statuses[checkedId]).toBe('answered')
+  expect(back.session.repeatAttempts).toEqual([{ skillId: repeatedId, correct: false }])
+  expect(back.session.checkAttempts).toBeUndefined()
+})
 test('the link is short, safe for messengers and names nobody', () => {
   let s = checked(goal)
   while (s.queue.length) {

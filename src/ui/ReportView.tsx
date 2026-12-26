@@ -34,7 +34,7 @@ export function ReportView({ report, shared = false }: { report: Snapshot; share
       const proof = student.evidence?.[id]
       return `${name(id)}: ${t(ui[status as Exclude<typeof status, 'unknown'>]).toLowerCase()}${proof ? `. ${t(proof)}` : ''}`
     }) },
-    { title: ui.byAnswers, items: answers.map(({ id, right }) => `${name(id)}: ${t(right ? ui.answered : ui.wrong).toLowerCase()}`) },
+    { title: ui.byAnswers, items: answers.map(({ id, right }) => `${name(id)}: ${t(right === null ? ui.unanswered : right ? ui.answered : ui.wrong).toLowerCase()}`) },
     { title: ui.notChecked, items: [...unchecked.map(name), ...also.map((a) => `${t(a.title)} (${a.grade}${t(ui.grade)})`)] },
   ].filter((b) => b.items.length > 0)
   const title = student.self ? t(ui.myReport) : `${t(student.name)}, ${student.grade}${t(ui.grade)}`
