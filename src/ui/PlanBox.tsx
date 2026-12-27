@@ -6,6 +6,8 @@ import { useT } from './hooks'
 export function PlanBox({ plan, total }: { plan: Plan | null; total: number }) {
   const t = useT()
   const { studentId, exams, setExam } = useApp()
+  const exam = exams[studentId] ?? ''
+  const afterToday = Boolean(exam) && exam > today()
   const fill = (text: string) => text
     .replace('{days}', String(plan?.days)).replace('{steps}', String(total))
     .replace('{perDay}', String(plan?.perDay)).replace('{free}', String((plan?.days ?? 0) - total))
@@ -13,10 +15,12 @@ export function PlanBox({ plan, total }: { plan: Plan | null; total: number }) {
     <div className="plan">
       <label>
         {t(ui.examDate)}
-        <input type="date" min={addDays(today(), 1)} value={exams[studentId] ?? ''} onChange={(e) => setExam(e.target.value)} />
+        <input type="date" min={addDays(today(), 1)} value={exam} onChange={(e) => setExam(e.target.value)} />
       </label>
       <p aria-live="polite">
-        {plan && (plan.days === 0 ? t(ui.planNoDays) : plan.late.length > 0 ? fill(t(ui.planLate)) : fill(t(ui.planFits)))}
+        {plan && (plan.days === 0
+          ? t(afterToday ? ui.planDoneToday : ui.planNoDays)
+          : plan.late.length > 0 ? fill(t(ui.planLate)) : fill(t(ui.planFits)))}
       </p>
     </div>
   )

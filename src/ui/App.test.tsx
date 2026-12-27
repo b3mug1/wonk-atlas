@@ -273,6 +273,16 @@ test('after a step passed today the plan starts tomorrow', () => {
   click('4x² + 20x + 25')
   expect(within(screen.getByRole('list', { name: 'Твой маршрут' })).getAllByRole('listitem')[0].textContent).toContain('24 декабря')
 })
+
+test('tomorrow exam after a step passed today does not ask to pick a later date', () => {
+  on('2026-12-23')
+  toRoute()
+  click('Проверить себя')
+  click('4x² + 20x + 25')
+  exam('2026-12-24')
+  expect(screen.queryByText('Выбери день позже сегодняшнего')).toBeNull()
+  expect(screen.getByText(/На сегодня шаг уже пройден, а СОР уже завтра/)).toBeTruthy()
+})
 test('the page for the teacher separates works from answers and can be copied', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
   vi.stubGlobal('navigator', { userAgent: navigator.userAgent, clipboard: { writeText }, share: undefined })

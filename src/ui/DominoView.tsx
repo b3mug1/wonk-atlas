@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { currentSkill, type Session } from '../core/diagnosis'
 import { chainTo, firstTile, waveFrom, type Wave, type Whole } from '../core/domino'
-import { DOMINO, goalPath, navigate, SELF } from '../core/navigation'
+import { DOMINO, navigate, SELF } from '../core/navigation'
 import wavePicture from '../assets/domino.webp'
 import { dataset, startGoals } from '../data/dataset'
 import { loadWhole } from '../data/wholeGraph'
@@ -79,7 +79,7 @@ function WaveDetails({ whole, wave, target }: { whole: Whole; wave: Wave; target
 
 function Result({ session, wave, onReplay, children }: { session: Session; wave: Wave | null; onReplay?: () => void; children?: ReactNode }) {
   const t = useT()
-  const { lang, studentId } = useApp()
+  const { lang, studentId, openRouteFromDomino } = useApp()
   const { id, holds } = firstTile(graph, session, weight)
   const heading = useFocusOn(id)
   // On a phone the answers are below the stage: the result starts with the page back at its top.
@@ -100,7 +100,7 @@ function Result({ session, wave, onReplay, children }: { session: Session; wave:
           .replace('{proposed}', String(wave.links - wave.approved))}</p>}
       </div>
       {(holds || count > 0) && <p className="muted">{t(!holds ? (count === 1 ? ui.firstTileOne : ui.firstTileText) : withSubject ? ui.noGapsBelow : ui.supportText)}</p>}
-      <button className="primary" onClick={() => navigate(goalPath(studentId, session.goalId))}>{t(ui.startFrom)}</button>
+      <button className="primary" onClick={openRouteFromDomino}>{t(ui.startFrom)}</button>
       <AlsoNeeds goalId={session.goalId} />
       {children}
       {onReplay && <button onClick={onReplay}>{t(ui.replay)}</button>}

@@ -205,6 +205,16 @@ test('the next person can start again with a clean page', () => {
   expect(screen.getByText(/Вопрос 1/)).toBeTruthy()
   expect(session().asked).toEqual([])
 })
+
+test('starting the route from domino skips steps already passed earlier', () => {
+  useApp.setState({ studentId: 'me', passed: { me: ['g7-atoms-molecules-and-elements'] } })
+  start(/Моль, молярная масса/)
+  unsure()
+  click('Начать отсюда')
+  const items = within(screen.getByRole('list', { name: 'Твой маршрут' })).getAllByRole('heading').map((h) => h.textContent)
+  expect(items).not.toContain('Атомы, молекулы и химические элементы')
+  expect(items[0]).toBe('Относительная формульная масса')
+})
 test('a student with works can see the domino of their own first step', () => {
   open(`/learn/amir-8b/${goal}`)
   right()

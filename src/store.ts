@@ -40,6 +40,8 @@ interface AppState {
   studentId: string
   goalId: string | null
   session: Session | null
+  /** Unfinished or previous checks kept per student and goal for this tab. */
+  drafts: Record<string, Session>
   expanded: string[]
   selected: string | null
   /** The step being checked again after revision. */
@@ -68,6 +70,7 @@ interface AppState {
   pickGoal(id: string): void
   /** A clean check of the person at the screen, for the domino. */
   playDomino(goalId: string): void
+  openRouteFromDomino(): void
   restoreRoute(studentId: string, goalId?: string): void
   answer(skillId: string, correct: Response): void
   checkMore(): void
@@ -133,11 +136,35 @@ function restoreCheck(check: Session, studentId: string): Session {
   return { ...session, queue, asked: session.asked.filter(own) }
 }
 
+const draftKey = (studentId: string, goalId: string) => `${studentId}:${goalId}`
+const withPassed = (session: Session, studentId: string, passed: AppState['passed']): Session => {
+  const own = passed[studentId] ?? []
+  if (!own.length) return session
+  return {
+    ...session,
+    statuses: {
+      ...session.statuses,
+      ...Object.fromEntries(own.map((id) => [id, 'answered' as const])),
+    },
+  }
+}
+const stashDraft = (s: Pick<AppState, 'studentId' | 'session' | 'drafts'>): Record<string, Session> => {
+  const check = s.session
+  // Only a check nobody has answered yet can be dropped. «Проверить ещё» empties `asked`, not the attempts.
+  if (!check || !(check.asked.length || check.checkAttempts?.length || check.repeatAttempts?.length)) return s.drafts
+  return { ...s.drafts, [draftKey(s.studentId, check.goalId)]: check }
+}
+const dropDraftsOf = (drafts: Record<string, Session>, studentId: string): Record<string, Session> => {
+  const prefix = `${studentId}:`
+  return Object.fromEntries(Object.entries(drafts).filter(([key]) => !key.startsWith(prefix)))
+}
+
 export const useApp = create<AppState>()(persist((set, get) => ({
   lang: 'ru',
   studentId: dataset.students[0]?.id ?? '',
   goalId: null,
   session: null,
+  drafts: {},
   passed: {},
   exams: {},
   lastPassed: {},
@@ -154,22 +181,38 @@ export const useApp = create<AppState>()(persist((set, get) => ({
   putBack: () => set({ moved: {} }),
   setStudent: (studentId) => {
     const repair = pageAt(location.pathname).kind === 'repair'
-    set({ studentId, goalId: null, session: null, ...fresh })
+    set((s) => ({ studentId, goalId: null, session: null, drafts: stashDraft(s), ...fresh }))
     navigate(repair && hasRepair(studentId) ? repairPath(studentId) : '/')
   },
   pickGoal: (goalId) => {
     const s = get()
-    set(begin(goalId, s.studentId, s.passed))
+    const drafts = stashDraft(s)
+    const saved = drafts[draftKey(s.studentId, goalId)]
+    if (saved) set({ ...fresh, goalId, session: withPassed(saved, s.studentId, s.passed), drafts })
+    else set({ ...begin(goalId, s.studentId, s.passed), drafts })
     navigate(goalPath(s.studentId, goalId))
   },
   playDomino: (goalId) => {
     // A fresh check uses no prior answers. Saved study progress remains available outside it.
-    set({ studentId: SELF, ...begin(goalId, SELF, {}) })
+    set((s) => ({ studentId: SELF, drafts: stashDraft(s), ...begin(goalId, SELF, {}) }))
     navigate(dominoPath(SELF, goalId))
   },
+  openRouteFromDomino: () => {
+    const s = get()
+    if (!s.session) return
+    const session = withPassed(s.session, s.studentId, s.passed)
+    set({ session })
+    navigate(goalPath(s.studentId, s.session.goalId))
+  },
   restoreRoute: (studentId, goalId) => set((s) => {
-    if (goalId) return s.studentId === studentId && s.session?.goalId === goalId ? s : { studentId, ...begin(goalId, studentId, s.passed) }
-    return s.studentId === studentId ? s : { studentId, goalId: null, session: null, ...fresh }
+    if (goalId) {
+      if (s.studentId === studentId && s.session?.goalId === goalId) return s
+      const drafts = stashDraft(s)
+      const saved = drafts[draftKey(studentId, goalId)]
+      if (saved) return { studentId, goalId, session: withPassed(saved, studentId, s.passed), drafts, ...fresh }
+      return { studentId, drafts, ...begin(goalId, studentId, s.passed) }
+    }
+    return s.studentId === studentId ? s : { studentId, goalId: null, session: null, drafts: stashDraft(s), ...fresh }
   }),
   answer: (skillId, correct) =>
     set((s) => (s.session ? { session: answer(graph, s.session, skillId, correct), selected: null } : s)),
@@ -180,7 +223,7 @@ export const useApp = create<AppState>()(persist((set, get) => ({
       const lastPassed = { ...s.lastPassed }
       delete passed[s.studentId]
       delete lastPassed[s.studentId]
-      return { goalId: null, session: null, passed, lastPassed, ...fresh }
+      return { goalId: null, session: null, drafts: dropDraftsOf(s.drafts, s.studentId), passed, lastPassed, ...fresh }
     })
     navigate('/')
   },
@@ -206,12 +249,19 @@ export const useApp = create<AppState>()(persist((set, get) => ({
   select: (id) => set((s) => ({ selected: id === s.selected ? null : id })),
   unfold: (id) =>
     set((s) => ({ expanded: s.expanded.includes(id) ? s.expanded.filter((e) => e !== id) : [...s.expanded, id] })),
-  reset: () => { set({ goalId: null, session: null, ...fresh }); navigate('/') },
+  reset: () => {
+    set((s) => {
+      const drafts = { ...s.drafts }
+      if (s.goalId) delete drafts[draftKey(s.studentId, s.goalId)]
+      return { goalId: null, session: null, drafts, ...fresh }
+    })
+    navigate('/')
+  },
 }), {
   name: 'wonk-atlas',
   version: 1,
   storage: browserStorage(),
-  partialize: ({ lang, studentId, goalId, session, passed, exams, lastPassed, moved }) => ({ lang, studentId, goalId, session, passed, exams, lastPassed, moved }),
+  partialize: ({ lang, studentId, goalId, session, drafts, passed, exams, lastPassed, moved }) => ({ lang, studentId, goalId, session, drafts, passed, exams, lastPassed, moved }),
   // Topics can change between releases: a saved check that no longer fits is dropped.
   merge: (saved, now) => {
     const s = saved as Partial<AppState> | undefined
@@ -220,10 +270,17 @@ export const useApp = create<AppState>()(persist((set, get) => ({
     const student = dataset.students.some((x) => x.id === s.studentId)
     const check = s.session
     const fits = student && check && check.goalId === s.goalId && known([check.goalId, ...check.queue, ...check.asked])
+    const drafts = Object.fromEntries(Object.entries(s.drafts ?? {}).flatMap(([key, draft]) => {
+      const [owner, goal] = key.split(':')
+      if (!dataset.students.some((x) => x.id === owner) || !draft || draft.goalId !== goal) return []
+      if (!known([draft.goalId, ...draft.queue, ...draft.asked])) return []
+      return [[key, restoreCheck(draft, owner)]]
+    }))
     return {
       ...now,
       lang: s.lang === 'kk' ? 'kk' : 'ru',
       studentId: student ? s.studentId! : now.studentId,
+      drafts,
       passed: s.passed ?? {},
       exams: s.exams ?? {},
       lastPassed: s.lastPassed ?? {},
